@@ -11,7 +11,7 @@ using ProxyPlayer.Shared;
 namespace ProxyPlayer.Windows.Native;
 
 /// <summary>
-/// Displays the list of available media sessions from the ProxyPlayer server.
+///     Displays the list of available media sessions from the ProxyPlayer server.
 /// </summary>
 public sealed class SessionNativeModal : NativeAddon
 {
@@ -43,7 +43,7 @@ public sealed class SessionNativeModal : NativeAddon
             Height = 24f,
             PlaceholderString = "No active music sources found.",
             GetLabelFunction = appId => mediaSource.CurrentState.AppFriendlyNames.GetValueOrDefault(appId, appId),
-            OnOptionSelected = appId => OnSelectSessionId?.Invoke(appId),
+            OnOptionSelected = appId => OnSelectSessionId?.Invoke(appId)
         };
         sourcesDropDown.AttachNode(this);
         RefreshSources();

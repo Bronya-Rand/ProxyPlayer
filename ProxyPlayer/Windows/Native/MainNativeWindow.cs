@@ -77,7 +77,7 @@ public sealed class MainNativeWindow : NativeAddon
         contentRoot = new ResNode
         {
             Position = ContentStartPosition,
-            Size = ContentSize,
+            Size = ContentSize
         };
         contentRoot.AttachNode(this);
 
@@ -196,9 +196,15 @@ public sealed class MainNativeWindow : NativeAddon
         }
     }
 
-    private void HandleStateUpdated() => _ = ApplyStateUpdateAsync();
+    private void HandleStateUpdated()
+    {
+        _ = ApplyStateUpdateAsync();
+    }
 
-    private void HandleDisplayLayoutChanged(DisplayLayout newLayout) => HandleStateUpdated();
+    private void HandleDisplayLayoutChanged(DisplayLayout newLayout)
+    {
+        HandleStateUpdated();
+    }
 
     private async Task ApplyStateUpdateAsync()
     {

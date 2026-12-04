@@ -21,7 +21,7 @@ public sealed class DisconnectedViewNode : ResNode
             TextColor = ColorHelper.GetColor(32),
             AlignmentType = AlignmentType.Center,
             FontSize = 14,
-            Height = 24f,
+            Height = 24f
         };
 
         layout = new VerticalListNode
@@ -33,7 +33,7 @@ public sealed class DisconnectedViewNode : ResNode
             InitialNodes =
             [
                 new ResNode { Height = contentSize.Y / 3 },
-                textNode,
+                textNode
             ]
         };
         layout.AttachNode(this);

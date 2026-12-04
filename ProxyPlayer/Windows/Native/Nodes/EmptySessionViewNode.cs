@@ -29,7 +29,7 @@ public sealed class EmptySessionViewNode : ResNode
             String = SelectSessionButtonText,
             Width = 170f,
             Height = 28f,
-            OnClick = () => OnSelectSession?.Invoke(),
+            OnClick = () => OnSelectSession?.Invoke()
         };
 
         var buttonRow = new HorizontalFlexNode
