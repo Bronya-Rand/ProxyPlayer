@@ -3,255 +3,255 @@ using System.Text;
 using System.Text.Json;
 using ProxyPlayer.Shared;
 
-namespace ProxyPlayerServer
+namespace ProxyPlayerServer;
+
+public sealed class PipeServer
 {
-    public sealed class PipeServer
+    private const string StatePipeName = "ProxyPlayerStatePipe";
+    private const string CommandPipeName = "ProxyPlayerCommandPipe";
+    private const int TaskDelayMilliseconds = 250;
+    private readonly CancellationTokenSource cts = new();
+
+    private readonly MediaSessionService media;
+    private readonly SemaphoreSlim statePipeWriteLock = new(1, 1);
+
+    private NamedPipeServerStream? currentStatePipe;
+
+    public PipeServer(MediaSessionService media)
     {
-        private const string StatePipeName = "ProxyPlayerStatePipe";
-        private const string CommandPipeName = "ProxyPlayerCommandPipe";
-        private const int TaskDelayMilliseconds = 250;
+        this.media = media;
+        media.OnSessionChanged += () => _ = BroadcastStateAsync();
+    }
 
-        private readonly MediaSessionService media;
-        private readonly CancellationTokenSource cts = new();
-        private readonly SemaphoreSlim statePipeWriteLock = new(1, 1);
+    public void Start()
+    {
+        _ = Task.Run(() => RunStatePipeServerAsync(cts.Token));
+        _ = Task.Run(() => RunCommandServerLoopAsync(cts.Token));
+    }
 
-        private NamedPipeServerStream? currentStatePipe;
+    public void Stop()
+    {
+        cts.Cancel();
+    }
 
-        public PipeServer(MediaSessionService media)
+    /// <summary>
+    ///     Runs the state pipe server to broadcast the current media state to connected clients.
+    /// </summary>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    private async Task RunStatePipeServerAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
         {
-            this.media = media;
-            media.OnSessionChanged += () => _ = BroadcastStateAsync();
-        }
+            await using var pipeServer = NamedPipeServerStreamAcl.Create(
+                StatePipeName,
+                PipeDirection.Out,
+                1,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous,
+                0,
+                0,
+                PipeSecurityHelper.CreateCurrentUserSecurity());
 
-        public void Start()
-        {
-            _ = Task.Run(() => RunStatePipeServerAsync(cts.Token));
-            _ = Task.Run(() => RunCommandServerLoopAsync(cts.Token));
-        }
-
-        public void Stop() => cts.Cancel();
-
-        /// <summary>
-        /// Runs the state pipe server to broadcast the current media state to connected clients.
-        /// </summary>
-        /// <param name="cancellationToken"></param>
-        /// <returns></returns>
-        private async Task RunStatePipeServerAsync(CancellationToken cancellationToken)
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                await using var pipeServer = NamedPipeServerStreamAcl.Create(
-                    StatePipeName,
-                    PipeDirection.Out,
-                    1,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous,
-                    inBufferSize: 0,
-                    outBufferSize: 0,
-                    PipeSecurityHelper.CreateCurrentUserSecurity());
-
-                try
-                {
-                    await pipeServer.WaitForConnectionAsync(cancellationToken);
-                    currentStatePipe = pipeServer;
-
-                    await WriteStatePipeAsync(pipeServer, BuildState(), cancellationToken);
-
-                    while (!cancellationToken.IsCancellationRequested && pipeServer.IsConnected)
-                    {
-                        await Task.Delay(TaskDelayMilliseconds, cancellationToken);
-                    }
-                }
-                catch (OperationCanceledException) { }
-                catch (IOException ex)
-                {
-                    DebugLog.Write("State pipe client disconnected", ex);
-                }
-                catch (Exception ex)
-                {
-                    DebugLog.Write("Unexpected error in RunStatePipeServerAsync", ex);
-                } finally
-                {
-                    currentStatePipe = null;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Broadcasts the current media state to the connected state pipe client, if any.
-        /// </summary>
-        /// <returns></returns>
-        private async Task BroadcastStateAsync()
-        {
-            var pipe = currentStatePipe;
-            if (pipe is { IsConnected: true })
-            {
-                try
-                {
-                    await WriteStatePipeAsync(pipe, BuildState(), cts.Token);
-                }
-                catch (IOException ex)
-                {
-                    DebugLog.Write($"BroadcastStateAsync: client disconnected", ex);
-                }
-                catch (Exception ex)
-                {
-                    DebugLog.Write($"Unexpected error in BroadcastStateAsync", ex);
-                }
-            }
-        }
-
-        private async Task WriteStatePipeAsync(
-            NamedPipeServerStream pipe, MessageEnvelope<MediaState> envelope, CancellationToken token)
-        {
-            await statePipeWriteLock.WaitAsync(token);
             try
             {
-                await WriteEnvelopeAsync(pipe, envelope, token);
+                await pipeServer.WaitForConnectionAsync(cancellationToken);
+                currentStatePipe = pipeServer;
+
+                await WriteStatePipeAsync(pipeServer, BuildState(), cancellationToken);
+
+                while (!cancellationToken.IsCancellationRequested && pipeServer.IsConnected)
+                    await Task.Delay(TaskDelayMilliseconds, cancellationToken);
+            }
+            catch (OperationCanceledException) { }
+            catch (IOException ex)
+            {
+                DebugLog.Write("State pipe client disconnected", ex);
+            }
+            catch (Exception ex)
+            {
+                DebugLog.Write("Unexpected error in RunStatePipeServerAsync", ex);
             } finally
             {
-                statePipeWriteLock.Release();
+                currentStatePipe = null;
             }
         }
+    }
 
-        /// <summary>
-        /// Listens for incoming command messages and executes the corresponding media control actions.
-        /// </summary>
-        /// <param name="token"></param>
-        /// <returns></returns>
-        /// <exception cref="InvalidOperationException"></exception>
-        private async Task RunCommandServerLoopAsync(CancellationToken token)
+    /// <summary>
+    ///     Broadcasts the current media state to the connected state pipe client, if any.
+    /// </summary>
+    /// <returns></returns>
+    private async Task BroadcastStateAsync()
+    {
+        var pipe = currentStatePipe;
+        if (pipe is { IsConnected: true })
         {
-            while (!token.IsCancellationRequested)
+            try
             {
-                await using var pipeServer = NamedPipeServerStreamAcl.Create(
-                    CommandPipeName,
-                    PipeDirection.In,
-                    1,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous,
-                    inBufferSize: 0,
-                    outBufferSize: 0,
-                    PipeSecurityHelper.CreateCurrentUserSecurity());
+                await WriteStatePipeAsync(pipe, BuildState(), cts.Token);
+            }
+            catch (IOException ex)
+            {
+                DebugLog.Write("BroadcastStateAsync: client disconnected", ex);
+            }
+            catch (Exception ex)
+            {
+                DebugLog.Write("Unexpected error in BroadcastStateAsync", ex);
+            }
+        }
+    }
 
-                try
+    private async Task WriteStatePipeAsync(
+        NamedPipeServerStream pipe, MessageEnvelope<MediaState> envelope, CancellationToken token)
+    {
+        await statePipeWriteLock.WaitAsync(token);
+        try
+        {
+            await WriteEnvelopeAsync(pipe, envelope, token);
+        } finally
+        {
+            statePipeWriteLock.Release();
+        }
+    }
+
+    /// <summary>
+    ///     Listens for incoming command messages and executes the corresponding media control actions.
+    /// </summary>
+    /// <param name="token"></param>
+    /// <returns></returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    private async Task RunCommandServerLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            await using var pipeServer = NamedPipeServerStreamAcl.Create(
+                CommandPipeName,
+                PipeDirection.In,
+                1,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous,
+                0,
+                0,
+                PipeSecurityHelper.CreateCurrentUserSecurity());
+
+            try
+            {
+                await pipeServer.WaitForConnectionAsync(token);
+
+                while (pipeServer.IsConnected && !token.IsCancellationRequested)
                 {
-                    await pipeServer.WaitForConnectionAsync(token);
+                    var message = await ReadMessageAsync<MediaCommandMessage>(pipeServer, token);
+                    if (message == null) break;
 
-                    while (pipeServer.IsConnected && !token.IsCancellationRequested)
+                    switch (message.Command)
                     {
-                        var message = await ReadMessageAsync<MediaCommandMessage>(pipeServer, token);
-                        if (message == null) break;
-
-                        switch (message.Command)
-                        {
-                            case MediaCommand.PlayPause: await media.PlayPauseSessionAsync(); break;
-                            case MediaCommand.Stop: await media.StopAsync(); break;
-                            case MediaCommand.Next: await media.NextAsync(); break;
-                            case MediaCommand.Previous: await media.PreviousAsync(); break;
-                            case MediaCommand.ToggleShuffle: await media.ToggleShuffleAsync(); break;
-                            case MediaCommand.ToggleRepeat: await media.CycleRepeatModeAsync(); break;
-                            case MediaCommand.SelectSession:
-                                if (message.TargetAppId != null)
-                                    media.SetSelectedSession(message.TargetAppId);
-                                break;
-                            default:
-                                throw new InvalidOperationException("Unknown command: " + message.Command);
-                        }
+                        case MediaCommand.PlayPause: await media.PlayPauseSessionAsync(); break;
+                        case MediaCommand.Stop: await media.StopAsync(); break;
+                        case MediaCommand.Next: await media.NextAsync(); break;
+                        case MediaCommand.Previous: await media.PreviousAsync(); break;
+                        case MediaCommand.ToggleShuffle: await media.ToggleShuffleAsync(); break;
+                        case MediaCommand.ToggleRepeat: await media.CycleRepeatModeAsync(); break;
+                        case MediaCommand.SelectSession:
+                            if (message.TargetAppId != null)
+                                media.SetSelectedSession(message.TargetAppId);
+                            break;
+                        default:
+                            throw new InvalidOperationException("Unknown command: " + message.Command);
                     }
                 }
-                catch (OperationCanceledException) { }
-                catch (IOException ex)
-                {
-                    DebugLog.Write("Command pipe client disconnected", ex);
-                }
+            }
+            catch (OperationCanceledException) { }
+            catch (IOException ex)
+            {
+                DebugLog.Write("Command pipe client disconnected", ex);
             }
         }
+    }
 
-        /// <summary>
-        /// Builds the current media state from the MediaSessionService.
-        /// </summary>
-        /// <returns></returns>
-        private MessageEnvelope<MediaState> BuildState()
+    /// <summary>
+    ///     Builds the current media state from the MediaSessionService.
+    /// </summary>
+    /// <returns></returns>
+    private MessageEnvelope<MediaState> BuildState()
+    {
+        var sessions = media.GetAvailableSessions();
+        var blobs = new Dictionary<string, byte[]>();
+
+        if (media.CoverArtBytes is { Length: > 0 } coverArtBytes)
+            blobs[BlobKeys.Thumbnail] = coverArtBytes;
+
+        var state = new MediaState
         {
-            var sessions = media.GetAvailableSessions();
-            var blobs = new Dictionary<string, byte[]>();
+            Title = media.Title,
+            Artist = media.Artist,
+            Album = media.Album,
+            PlaybackStatus = media.PlaybackStatus.ToString(),
+            PositionSeconds = media.PositionSeconds,
+            DurationSeconds = media.DurationSeconds,
+            PositionLastUpdatedUtc = media.PositionLastUpdatedUtc,
+            SelectedAppId = media.SelectedSessionId,
+            AvailableAppIds = sessions,
+            AppFriendlyNames = sessions.ToDictionary(id => id, Utils.ResolveFriendlyName),
+            SupportsRepeat = media.SupportsRepeat,
+            SupportsShuffling = media.SupportsShuffle,
+            SupportsStop = media.SupportsStop,
+            IsShuffleActive = media.IsShuffleActive ?? false,
+            RepeatMode = media.AutoRepeatMode?.ToString() ?? "None",
+            HasThumbnail = blobs.ContainsKey(BlobKeys.Thumbnail)
+        };
 
-            if (media.CoverArtBytes is { Length: > 0 } coverArtBytes)
-                blobs[BlobKeys.Thumbnail] = coverArtBytes;
+        return new MessageEnvelope<MediaState> { Payload = state, Blobs = blobs };
+    }
 
-            var state = new MediaState
-            {
-                Title = media.Title,
-                Artist = media.Artist,
-                Album = media.Album,
-                PlaybackStatus = media.PlaybackStatus.ToString(),
-                PositionSeconds = media.PositionSeconds,
-                DurationSeconds = media.DurationSeconds,
-                PositionLastUpdatedUtc = media.PositionLastUpdatedUtc,
-                SelectedAppId = media.SelectedSessionId,
-                AvailableAppIds = sessions,
-                AppFriendlyNames = sessions.ToDictionary(id => id, Utils.ResolveFriendlyName),
-                SupportsRepeat = media.SupportsRepeat,
-                SupportsShuffling = media.SupportsShuffle,
-                SupportsStop = media.SupportsStop,
-                IsShuffleActive = media.IsShuffleActive ?? false,
-                RepeatMode = media.AutoRepeatMode?.ToString() ?? "None",
-                HasThumbnail = blobs.ContainsKey(BlobKeys.Thumbnail)
-            };
+    // Framing: (JSON-only messages): 4-byte prefix + JSON
+    private static async Task<T?> ReadMessageAsync<T>(Stream stream, CancellationToken token)
+    {
+        var lengthBuffer = new byte[4];
+        if (!await ReadExactAsync(stream, lengthBuffer, token)) return default;
 
-            return new MessageEnvelope<MediaState> { Payload = state, Blobs = blobs };
+        var length = BitConverter.ToInt32(lengthBuffer);
+        if (length is <= 0 or > 10_000_000) return default; // sanity check
+
+        var buffer = new byte[length];
+        if (!await ReadExactAsync(stream, buffer, token)) return default;
+        return (T?)JsonSerializer.Deserialize(buffer, typeof(T), ProxyPlayerJsonContext.Default);
+    }
+
+    // Framing: (Envelope messages for state): 4B JSON length + JSON + 4B blob
+    // count + repeated: [4B blob key length] + [blob key utf8] + [4B blob length] + [blob bytes]
+    private static async Task WriteEnvelopeAsync<T>(
+        Stream stream, MessageEnvelope<T> envelope, CancellationToken token)
+    {
+        var json = JsonSerializer.Serialize(envelope.Payload, typeof(T), ProxyPlayerJsonContext.Default);
+        var jsonBytes = Encoding.UTF8.GetBytes(json);
+
+        await stream.WriteAsync(BitConverter.GetBytes(jsonBytes.Length), token);
+        await stream.WriteAsync(jsonBytes, token);
+
+        await stream.WriteAsync(BitConverter.GetBytes(envelope.Blobs.Count), token);
+        foreach (var kvp in envelope.Blobs)
+        {
+            var keyBytes = Encoding.UTF8.GetBytes(kvp.Key);
+            await stream.WriteAsync(BitConverter.GetBytes(keyBytes.Length), token);
+            await stream.WriteAsync(keyBytes, token);
+            await stream.WriteAsync(BitConverter.GetBytes(kvp.Value.Length), token);
+            await stream.WriteAsync(kvp.Value, token);
         }
 
-        // Framing: (JSON-only messages): 4-byte prefix + JSON
-        private static async Task<T?> ReadMessageAsync<T>(Stream stream, CancellationToken token)
+        await stream.FlushAsync(token);
+    }
+
+    private static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, CancellationToken token)
+    {
+        var offset = 0;
+        while (offset < buffer.Length)
         {
-            var lengthBuffer = new byte[4];
-            if (!await ReadExactAsync(stream, lengthBuffer, token)) return default;
-
-            var length = BitConverter.ToInt32(lengthBuffer);
-            if (length is <= 0 or > 10_000_000) return default; // sanity check
-
-            var buffer = new byte[length];
-            if (!await ReadExactAsync(stream, buffer, token)) return default;
-            return (T?)JsonSerializer.Deserialize(buffer, typeof(T), ProxyPlayerJsonContext.Default);
+            var bytesRead = await stream.ReadAsync(buffer.AsMemory(offset), token);
+            if (bytesRead == 0) return false; // disconnected
+            offset += bytesRead;
         }
 
-        // Framing: (Envelope messages for state): 4B JSON length + JSON + 4B blob
-        // count + repeated: [4B blob key length] + [blob key utf8] + [4B blob length] + [blob bytes]
-        private static async Task WriteEnvelopeAsync<T>(
-            Stream stream, MessageEnvelope<T> envelope, CancellationToken token)
-        {
-            var json = JsonSerializer.Serialize(envelope.Payload, typeof(T), ProxyPlayerJsonContext.Default);
-            var jsonBytes = Encoding.UTF8.GetBytes(json);
-
-            await stream.WriteAsync(BitConverter.GetBytes(jsonBytes.Length), token);
-            await stream.WriteAsync(jsonBytes, token);
-
-            await stream.WriteAsync(BitConverter.GetBytes(envelope.Blobs.Count), token);
-            foreach (var kvp in envelope.Blobs)
-            {
-                var keyBytes = Encoding.UTF8.GetBytes(kvp.Key);
-                await stream.WriteAsync(BitConverter.GetBytes(keyBytes.Length), token);
-                await stream.WriteAsync(keyBytes, token);
-                await stream.WriteAsync(BitConverter.GetBytes(kvp.Value.Length), token);
-                await stream.WriteAsync(kvp.Value, token);
-            }
-
-            await stream.FlushAsync(token);
-        }
-
-        private static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, CancellationToken token)
-        {
-            var offset = 0;
-            while (offset < buffer.Length)
-            {
-                var bytesRead = await stream.ReadAsync(buffer.AsMemory(offset), token);
-                if (bytesRead == 0) return false; // disconnected
-                offset += bytesRead;
-            }
-
-            return true;
-        }
+        return true;
     }
 }

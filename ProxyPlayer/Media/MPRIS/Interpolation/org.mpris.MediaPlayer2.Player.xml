@@ -5,7 +5,7 @@
         <method name="Previous"/>
         <method name="PlayPause"/>
         <method name="Stop"/>
-        
+
         <property name="PlaybackStatus" type="s" tp:type="Playback_Status" access="read">
             <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
         </property>

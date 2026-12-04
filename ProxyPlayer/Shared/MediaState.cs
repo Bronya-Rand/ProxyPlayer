@@ -15,7 +15,7 @@ public enum MediaCommand
 }
 
 /// <summary>
-/// The current state of the media session. Shared between the plugin and the server.
+///     The current state of the media session. Shared between the plugin and the server.
 /// </summary>
 public sealed class MediaState
 {
@@ -47,7 +47,7 @@ public sealed class MediaState
 }
 
 /// <summary>
-/// Data structure for blobs.
+///     Data structure for blobs.
 /// </summary>
 public static class BlobKeys
 {
@@ -65,5 +65,8 @@ public sealed class MessageEnvelope<T>
     public required T Payload { get; init; }
     public Dictionary<string, byte[]> Blobs { get; init; } = [];
 
-    public byte[]? GetBlob(string key) => Blobs.TryGetValue(key, out var blob) ? blob : null;
+    public byte[]? GetBlob(string key)
+    {
+        return Blobs.TryGetValue(key, out var blob) ? blob : null;
+    }
 }

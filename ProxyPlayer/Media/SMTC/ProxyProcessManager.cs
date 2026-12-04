@@ -6,91 +6,90 @@ using System.Threading.Tasks;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Utility;
 
-namespace ProxyPlayer.Media.SMTC
+namespace ProxyPlayer.Media.SMTC;
+
+/// <summary>
+///     Manages the lifecycle of the ProxyPlayer process.
+/// </summary>
+public sealed class ProxyProcessManager : IDisposable
 {
-    /// <summary>
-    /// Manages the lifecycle of the ProxyPlayer process.
-    /// </summary>
-    public sealed class ProxyProcessManager : IDisposable
+    private const string ProxyServerMutexName = "Local\\ProxyPlayerServer.SingleInstance";
+
+    private Process? process;
+
+    public ProxyProcessManager()
     {
-        private const string ProxyServerMutexName = "Local\\ProxyPlayerServer.SingleInstance";
-
-        private static FileInfo ProxyServerPath =>
-            new(Path.Combine(Plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "Resources/binaries",
-                             "ProxyPlayerServer.exe"));
-
-        private Process? process;
-
-        public ProxyProcessManager()
+        if (Util.IsWine())
         {
-            if (Util.IsWine())
+            Plugin.NotificationManager.AddNotification(new Notification
             {
-                Plugin.NotificationManager.AddNotification(new Notification
-                {
-                    Content = "This plugin is meant to be run on Windows. Linux/Wine support has not been made.",
-                    Type = NotificationType.Error
-                });
-                return;
-            }
-
-            _ = StartProxyServer();
+                Content = "This plugin is meant to be run on Windows. Linux/Wine support has not been made.",
+                Type = NotificationType.Error
+            });
+            return;
         }
 
-        private Task StartProxyServer()
-        {
-            if (IsProxyServerReachableAsync())
-            {
-                Plugin.Log.Info("ProxyPlayerServer is already running");
-                return Task.CompletedTask;
-            }
+        _ = StartProxyServer();
+    }
 
+    private static FileInfo ProxyServerPath =>
+        new(Path.Combine(Plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "Resources/binaries",
+                         "ProxyPlayerServer.exe"));
+
+    public void Dispose()
+    {
+        if (process is { HasExited: false })
+        {
             try
             {
-                var proxyServer = new ProcessStartInfo
-                {
-                    FileName = ProxyServerPath.FullName,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                };
-
-                process = Process.Start(proxyServer);
-                Plugin.Log.Info($"Started ProxyPlayerServer with PID {process?.Id}");
+                process.Kill(true);
+                process.WaitForExit();
+                Plugin.Log.Info($"Stopped ProxyPlayerServer with PID {process.Id}");
             }
             catch (Exception ex)
             {
-                Plugin.Log.Error(ex, "Failed to start ProxyPlayerServer");
+                Plugin.Log.Error(ex, "Failed to stop ProxyPlayerServer");
             }
-            
+        }
+    }
+
+    private Task StartProxyServer()
+    {
+        if (IsProxyServerReachableAsync())
+        {
+            Plugin.Log.Info("ProxyPlayerServer is already running");
             return Task.CompletedTask;
         }
 
-        private static bool IsProxyServerReachableAsync()
+        try
         {
-            if (Mutex.TryOpenExisting(ProxyServerMutexName, out var mutex))
+            var proxyServer = new ProcessStartInfo
             {
-                mutex.Dispose();
-                return true;
-            }
+                FileName = ProxyServerPath.FullName,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
 
-            return false;
+            process = Process.Start(proxyServer);
+            Plugin.Log.Info($"Started ProxyPlayerServer with PID {process?.Id}");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Failed to start ProxyPlayerServer");
         }
 
-        public void Dispose()
+        return Task.CompletedTask;
+    }
+
+    private static bool IsProxyServerReachableAsync()
+    {
+        if (Mutex.TryOpenExisting(ProxyServerMutexName, out var mutex))
         {
-            if (process is { HasExited: false })
-            {
-                try
-                {
-                    process.Kill(entireProcessTree: true);
-                    process.WaitForExit();
-                    Plugin.Log.Info($"Stopped ProxyPlayerServer with PID {process.Id}");
-                }
-                catch (Exception ex)
-                {
-                    Plugin.Log.Error(ex, "Failed to stop ProxyPlayerServer");
-                }
-            }
+            mutex.Dispose();
+            return true;
         }
+
+        return false;
     }
 }

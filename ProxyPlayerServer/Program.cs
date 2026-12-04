@@ -9,7 +9,7 @@
 using ProxyPlayerServer;
 
 const string mutexName = "Local\\ProxyPlayerServer.SingleInstance";
-using var singleInstanceMutex = new Mutex(false, mutexName, out var _);
+using var singleInstanceMutex = new Mutex(false, mutexName, out _);
 
 DebugLog.Flush();
 

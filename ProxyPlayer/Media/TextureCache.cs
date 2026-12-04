@@ -3,83 +3,85 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Dalamud.Interface.Textures.TextureWraps;
 
-namespace ProxyPlayer.Media
+namespace ProxyPlayer.Media;
+
+public sealed class TextureCache : IDisposable
 {
-    public sealed class TextureCache : IDisposable
+    private readonly Dictionary<string, Entry> entries = [];
+
+    public void Dispose()
     {
-        private sealed class Entry
+        foreach (var entry in entries.Values)
+            entry.Texture?.Dispose();
+        entries.Clear();
+    }
+
+    public void UpdateIfChanged(string key, byte[]? bytes)
+    {
+        if (!entries.TryGetValue(key, out var entry))
         {
-            public byte[]? LastBytes;
-            public IDalamudTextureWrap? Texture;
-            public int Generation;
+            entry = new Entry();
+            entries[key] = entry;
         }
 
-        private readonly Dictionary<string, Entry> entries = [];
+        if (entry.LastBytes != null && bytes != null &&
+            entry.LastBytes.AsSpan().SequenceEqual(bytes.AsSpan()))
+            return;
 
-        public void UpdateIfChanged(string key, byte[]? bytes)
+        entry.LastBytes = bytes;
+        entry.Generation++; // Invalidate any load for this key
+
+        entry.Texture?.Dispose();
+        entry.Texture = null;
+
+        if (bytes is not { Length: > 0 })
+            return;
+
+        // Fire and forget the texture load, we don't need to await it here.
+        _ = LoadTextureAsync(key, entry, bytes, entry.Generation);
+    }
+
+    public IDalamudTextureWrap? GetTexture(string key)
+    {
+        return entries.TryGetValue(key, out var entry) ? entry.Texture : null;
+    }
+
+    private static async Task LoadTextureAsync(string key, Entry entry, byte[] bytes, int generation)
+    {
+        try
         {
-            if (!entries.TryGetValue(key, out var entry))
+            var wrap = await Plugin.TextureProvider.CreateFromImageAsync(bytes);
+
+            // Check if the entry has changed since we started loading
+            // If so, drop the loaded texture and return early
+            if (entry.Generation != generation)
             {
-                entry = new Entry();
-                entries[key] = entry;
-            }
-
-            if (entry.LastBytes != null && bytes != null &&
-                entry.LastBytes.AsSpan().SequenceEqual(bytes.AsSpan()))
+                wrap.Dispose();
                 return;
-
-            entry.LastBytes = bytes;
-            entry.Generation++; // Invalidate any load for this key
+            }
 
             entry.Texture?.Dispose();
-            entry.Texture = null;
-
-            if (bytes is not { Length: > 0 })
-                return;
-
-            // Fire and forget the texture load, we don't need to await it here.
-            _ = LoadTextureAsync(key, entry, bytes, entry.Generation);
+            entry.Texture = wrap;
         }
-
-        public IDalamudTextureWrap? GetTexture(string key) => entries.TryGetValue(key, out var entry) ? entry.Texture : null;
-
-        private static async Task LoadTextureAsync(string key, Entry entry, byte[] bytes, int generation)
+        catch (Exception ex)
         {
-            try
-            {
-                var wrap = await Plugin.TextureProvider.CreateFromImageAsync(bytes);
-
-                // Check if the entry has changed since we started loading
-                // If so, drop the loaded texture and return early
-                if (entry.Generation != generation)
-                {
-                    wrap.Dispose();
-                    return;
-                }
-
-                entry.Texture?.Dispose();
-                entry.Texture = wrap;
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.Error(ex, "Failed to load texture for blob key {key}", key);
-            }
+            Plugin.Log.Error(ex, "Failed to load texture for blob key {key}", key);
         }
+    }
 
-        public void Evict(string key)
+    public void Evict(string key)
+    {
+        if (entries.Remove(key, out var entry))
         {
-            if (entries.Remove(key, out var entry))
-            {
-                entry.Generation++;
-                entry.Texture?.Dispose();
-            }
+            entry.Generation++;
+            entry.Texture?.Dispose();
         }
+    }
 
-        public void Dispose()
-        {
-            foreach (var entry in entries.Values)
-                entry.Texture?.Dispose();
-            entries.Clear();
-        }
+    private sealed class Entry
+    {
+        public int Generation;
+        public byte[]? LastBytes;
+        public IDalamudTextureWrap? Texture;
     }
 }

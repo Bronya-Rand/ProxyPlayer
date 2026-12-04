@@ -54,6 +54,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService]
     internal static IChatGui ChatGui { get; private set; } = null!;
 
+    [PluginService]
+    internal static IGameConfig GameConfig { get; private set; } = null!;
+
     public Configuration Configuration { get; private set; } = null!;
     public IMediaSource MediaSource { get; private set; } = null!;
     public ProxyProcessManager? ProxyProcessManager { get; private set; }
@@ -74,6 +77,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         Configuration.OnUseNativeChanged += HandleUseNativeChanged;
 
         if (Util.IsWine())
+        {
             if (!AfUnixHelper.IsAfUnixSupported())
             {
                 var _ = NotificationManager.AddNotification(new Notification
@@ -86,6 +90,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             }
             else
                 MediaSource = new MprisMediaSource();
+        }
         else
         {
             ProxyProcessManager = new ProxyProcessManager();
@@ -152,7 +157,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
     }
 
-    private static void PrintChatError(string message) => ChatGui.PrintError($"[{Constants.PluginName}] {message}");
+    private static void PrintChatError(string message)
+    {
+        ChatGui.PrintError($"[{Constants.PluginName}] {message}");
+    }
 
     private void OnProxyCommand(string command, string args)
     {
@@ -234,9 +242,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
                 // If the current session is still playing, pause it before switching
                 if (state.PlaybackStatus != "Stopped" && state.PlaybackStatus != "Paused")
-                {
                     _ = MediaSource.PlayPauseAsync();
-                }
 
                 // Switch and play the next session
                 _ = MediaSource.SelectSessionAsync(nextAppId);

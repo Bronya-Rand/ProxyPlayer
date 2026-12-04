@@ -22,7 +22,10 @@ public class ConfigWindow : Window, IDisposable
         configuration = plugin.Configuration;
     }
 
-    public void Dispose() => GC.SuppressFinalize(this);
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
+    }
 
     public override void Draw()
     {
@@ -34,13 +37,11 @@ public class ConfigWindow : Window, IDisposable
         if (displayCombo)
         {
             foreach (var layout in Enum.GetValues<DisplayLayout>())
-            {
                 if (ImGui.Selectable(layout.ToFriendlyString(), layout == displayLayout))
                 {
                     configuration.PlayerDisplayLayout = layout;
                     configuration.Save();
                 }
-            }
         }
 
         // KTK Toggle

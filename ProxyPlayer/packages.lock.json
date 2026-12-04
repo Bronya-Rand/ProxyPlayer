@@ -16,18 +16,18 @@
       },
       "Tmds.DBus.Generator": {
         "type": "Direct",
-          "requested": "[0.95.2, )",
-          "resolved": "0.95.2",
-          "contentHash": "+q82JgFmaZC0d734M3RfY5FeIIiIaCUcehFWrX1/t2NbI8+vcVDCNrRx8Y3T+xPm1MMR/ZGXnIKxuvaDGOLLTA=="
+        "requested": "[0.95.2, )",
+        "resolved": "0.95.2",
+        "contentHash": "+q82JgFmaZC0d734M3RfY5FeIIiIaCUcehFWrX1/t2NbI8+vcVDCNrRx8Y3T+xPm1MMR/ZGXnIKxuvaDGOLLTA=="
       },
       "Tmds.DBus.Protocol": {
         "type": "Direct",
-          "requested": "[0.95.2, )",
-          "resolved": "0.95.2",
-          "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
+        "requested": "[0.95.2, )",
+        "resolved": "0.95.2",
+        "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
       },
-        "kamitoolkit": {
-            "type": "Project"
+      "kamitoolkit": {
+        "type": "Project"
       }
     }
   }

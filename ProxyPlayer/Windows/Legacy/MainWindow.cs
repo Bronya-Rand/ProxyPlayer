@@ -13,8 +13,8 @@ namespace ProxyPlayer.Windows.Legacy;
 public sealed class MainWindow : Window, IDisposable
 {
     private const string NoSessionSelectedText = "No media session selected.";
-    private static readonly Vector2 CompactMinSize = new Vector2(375, 150);
-    private static readonly Vector2 PortraitMinSize = new Vector2(375, 350);
+    private static readonly Vector2 CompactMinSize = new(375, 150);
+    private static readonly Vector2 PortraitMinSize = new(375, 350);
 
     private readonly CompactLayout compactLayout;
     private readonly IMediaSource mediaSource;
@@ -50,7 +50,10 @@ public sealed class MainWindow : Window, IDisposable
         };
     }
 
-    public void Dispose() => Close();
+    public void Dispose()
+    {
+        Close();
+    }
 
     public override void PreDraw()
     {

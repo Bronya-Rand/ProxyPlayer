@@ -5,74 +5,76 @@ using System.Threading.Tasks;
 using ProxyPlayer.Models;
 using ProxyPlayer.Shared;
 
-namespace ProxyPlayer.Media
+namespace ProxyPlayer.Media;
+
+public abstract class MediaSourceBase : IMediaSource
 {
-    public abstract class MediaSourceBase : IMediaSource
+    protected readonly CancellationTokenSource Cts = new();
+    protected Task? ReceiveLoopTask;
+
+    /// <summary>
+    ///     Binary payload storage (e.g., cover art)
+    /// </summary>
+    protected Dictionary<string, byte[]> CurrentBlobs { get; set; } = [];
+
+    public abstract string SourceName { get; }
+
+    public MediaState CurrentState { get; protected set; } = new();
+    public bool IsConnected { get; protected set; }
+    public event Action? OnStateUpdated;
+
+    public bool TryGetBlob(string key, out byte[] blob)
     {
-        public abstract string SourceName { get; }
-
-        public MediaState CurrentState { get; protected set; } = new();
-        public bool IsConnected { get; protected set; }
-        public event Action? OnStateUpdated;
-
-        protected readonly CancellationTokenSource Cts = new();
-        protected Task? ReceiveLoopTask;
-
-        /// <summary>
-        /// Binary payload storage (e.g., cover art)
-        /// </summary>
-        protected Dictionary<string, byte[]> CurrentBlobs { get; set; } = [];
-
-        public bool TryGetBlob(string key, out byte[] blob)
+        if (CurrentBlobs.TryGetValue(key, out var result))
         {
-            if (CurrentBlobs.TryGetValue(key, out var result))
-            {
-                blob = result;
-                return true;
-            }
-
-            blob = [];
-            return false;
+            blob = result;
+            return true;
         }
 
-        public abstract Task SendCommandAsync(MediaCommand command, string? targetAppId = null);
+        blob = [];
+        return false;
+    }
 
-        /// <summary>
-        /// Notifies subscribers that the state of the media source has been updated.
-        /// </summary>
-        protected void NotifyStateUpdated() => OnStateUpdated?.Invoke();
+    public abstract Task SendCommandAsync(MediaCommand command, string? targetAppId = null);
 
-        /// <summary>
-        /// Resets the state of the media source when disconnected or no media session is active.
-        /// </summary>
-        protected void ResetState()
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    ///     Notifies subscribers that the state of the media source has been updated.
+    /// </summary>
+    protected void NotifyStateUpdated()
+    {
+        OnStateUpdated?.Invoke();
+    }
+
+    /// <summary>
+    ///     Resets the state of the media source when disconnected or no media session is active.
+    /// </summary>
+    protected void ResetState()
+    {
+        CurrentState = new MediaState();
+        CurrentBlobs.Clear();
+        NotifyStateUpdated();
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing) return;
+
+        Cts.Cancel();
+        try
         {
-            CurrentState = new MediaState();
-            CurrentBlobs.Clear();
-            NotifyStateUpdated();
+            ReceiveLoopTask?.GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            // Ignore exceptions during disposal
         }
 
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!disposing) return;
-
-            Cts.Cancel();
-            try
-            {
-                ReceiveLoopTask?.GetAwaiter().GetResult();
-            }
-            catch (Exception)
-            {
-                // Ignore exceptions during disposal
-            }
-
-            Cts.Dispose();
-        }
+        Cts.Dispose();
     }
 }

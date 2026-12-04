@@ -41,5 +41,8 @@ public class Configuration : IPluginConfiguration
     [field: NonSerialized]
     public event Action<bool>? OnUseNativeChanged;
 
-    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+    public void Save()
+    {
+        Plugin.PluginInterface.SavePluginConfig(this);
+    }
 }
