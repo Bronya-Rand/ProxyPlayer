@@ -19,7 +19,7 @@ public sealed class CompactPlayerNode : LayoutResNode
     }
 
     /// <inheritdoc />
-    public override Vector2 PreferredWindowSize => new(470f, 220f);
+    public override Vector2 PreferredWindowSize => Constants.NativeCompactWindowSize;
 
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
@@ -27,7 +27,7 @@ public sealed class CompactPlayerNode : LayoutResNode
         const float coverArtSpacing = 6f;
         var metadataOffset = CoverArtNode.Width + coverArtSpacing;
         var metadataWidth = Width - metadataOffset;
-        var sessionRow = BuildSessionRow(metadataWidth, centerSessionName: false);
+        var sessionRow = BuildSessionRow(metadataWidth, false);
 
         // Metadata: Session, Title -> Album
         var metadataColumn = new VerticalListNode

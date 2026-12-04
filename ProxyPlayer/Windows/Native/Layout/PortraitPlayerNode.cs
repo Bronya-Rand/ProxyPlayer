@@ -25,12 +25,12 @@ public sealed class PortraitPlayerNode : LayoutResNode
     }
 
     /// <inheritdoc />
-    public override Vector2 PreferredWindowSize => new(480f, 420f);
+    public override Vector2 PreferredWindowSize => Constants.NativePortraitWindowSize;
 
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
     {
-        var topRow = BuildSessionRow(Width, centerSessionName: true);
+        var topRow = BuildSessionRow(Width, true);
 
         // Cover Art
         var coverRow = new HorizontalFlexNode
@@ -51,7 +51,7 @@ public sealed class PortraitPlayerNode : LayoutResNode
         return new VerticalListNode
         {
             Width = Size.X,
-            ItemSpacing = 6f,
+            ItemSpacing = 5f,
             InitialNodes =
             [
                 topRow,

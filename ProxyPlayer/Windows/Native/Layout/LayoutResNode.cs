@@ -1,5 +1,9 @@
-﻿using System;
+using System;
 using System.Numerics;
+using System.Text;
+using Dalamud.Game.Config;
+using Dalamud.Interface;
+using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -23,20 +27,21 @@ public abstract class LayoutResNode : ResNode
     protected readonly ImGuiImageNode CoverArtNode;
     protected readonly TextNode DurationTimeNode;
     protected readonly IMediaSource MediaSource;
-    protected readonly TextButtonNode NextButton;
+    protected readonly ImGuiIconButtonNode NextButton;
 
-    protected readonly TextButtonNode PlayPauseButton;
+    protected readonly ImGuiIconButtonNode PlayButton;
     protected readonly TextNode PositionTimeNode;
-    protected readonly TextButtonNode PrevButton;
+    protected readonly ImGuiIconButtonNode PrevButton;
 
     protected readonly ProgressBarNode ProgressBarNode;
-    protected readonly TextButtonNode RepeatButton;
+    protected readonly ImGuiIconButtonNode RepeatButton;
     protected readonly TextNode SessionNameNode;
-    protected readonly TextButtonNode ShuffleButton;
-    protected readonly TextButtonNode SourcesButton;
-    protected readonly TextButtonNode StopButton;
+    protected readonly ImGuiIconButtonNode ShuffleButton;
+    protected readonly ImGuiIconButtonNode SourcesButton;
+    protected readonly ImGuiIconButtonNode StopButton;
     protected readonly HorizontalFlexNode TimeRow;
     protected readonly TextNode TitleNode;
+    private readonly ImGuiIconButtonNode pauseButton;
     protected LayoutListNode RootLayout = null!;
     private long displayedPositionSeconds = -1;
 
@@ -80,31 +85,25 @@ public abstract class LayoutResNode : ResNode
         DurationTimeNode = new TextNode { String = "00:00", AlignmentType = AlignmentType.TopRight, Height = 16f };
 
         // Media Controls
+        Plugin.GameConfig.TryGet(SystemConfigOption.IsSndBgm, out bool isSndBgm);
         BgmToggleCheckbox = new CheckboxNode
         {
             Height = 22f,
             String = "BGM",
-            IsChecked = !Plugin.GameConfig.System.GetBool("IsSndBgm"),
-            OnClick = value => Plugin.GameConfig.System.Set("IsSndBgm", value)
+            IsChecked = !isSndBgm,
+            OnClick = value => Plugin.GameConfig.Set(SystemConfigOption.IsSndBgm, !value)
         };
-        SourcesButton = new TextButtonNode
-        {
-            String = "Sources",
-            Height = 24f,
-            OnClick = () => OnRequestSessionList?.Invoke()
-        };
-        PlayPauseButton = new TextButtonNode
-            { String = "Play", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.PlayPauseAsync() };
-        StopButton = new TextButtonNode
-            { String = "Stop", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.StopAsync() };
-        ShuffleButton = new TextButtonNode
-            { String = "Shuffle", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.ToggleShuffleAsync() };
-        RepeatButton = new TextButtonNode
-            { String = "Repeat", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.ToggleRepeatAsync() };
-        PrevButton = new TextButtonNode
-            { String = "< Prev", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.PreviousAsync() };
-        NextButton = new TextButtonNode
-            { String = "Next >", Width = 72f, Height = 26f, OnClick = () => _ = MediaSource.NextAsync() };
+        SourcesButton = CreateMediaButton(FontAwesomeIcon.List, "Sources", () => OnRequestSessionList?.Invoke());
+
+        PlayButton = CreateMediaButton(FontAwesomeIcon.Play, "Play", () => _ = MediaSource.PlayPauseAsync());
+        pauseButton = CreateMediaButton(FontAwesomeIcon.Pause, "Pause", () => _ = MediaSource.PlayPauseAsync());
+        pauseButton.IsVisible = false;
+        StopButton = CreateMediaButton(FontAwesomeIcon.Stop, "Stop", () => _ = MediaSource.StopAsync());
+        ShuffleButton =
+            CreateMediaButton(FontAwesomeIcon.Random, "Shuffle", () => _ = MediaSource.ToggleShuffleAsync());
+        RepeatButton = CreateMediaButton(FontAwesomeIcon.Repeat, "Repeat", () => _ = MediaSource.ToggleRepeatAsync());
+        PrevButton = CreateMediaButton(FontAwesomeIcon.Backward, "Previous", () => _ = MediaSource.PreviousAsync());
+        NextButton = CreateMediaButton(FontAwesomeIcon.Forward, "Next", () => _ = MediaSource.NextAsync());
 
         TimeRow = new HorizontalFlexNode
         {
@@ -115,16 +114,17 @@ public abstract class LayoutResNode : ResNode
         };
         ControlsRow = new HorizontalFlexNode
         {
-            Height = 28f,
+            Height = 34f,
             AlignmentFlags = FlexFlags.CenterHorizontally | FlexFlags.CenterVertically,
             InitialNodes =
             [
                 new HorizontalListNode
                 {
-                    Height = 26f,
+                    Height = 32f,
                     ItemSpacing = 4f,
                     FitToContentWidth = true,
-                    InitialNodes = [ShuffleButton, PrevButton, PlayPauseButton, StopButton, NextButton, RepeatButton]
+                    InitialNodes =
+                        [ShuffleButton, PrevButton, PlayButton, pauseButton, StopButton, NextButton, RepeatButton]
                 }
             ]
         };
@@ -147,16 +147,25 @@ public abstract class LayoutResNode : ResNode
     {
         set
         {
-            var layoutChanged = AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
+            var isPlaying = value.PlaybackStatus == "Playing";
+            var playbackButtonChanged = pauseButton.IsVisible != isPlaying;
+            var layoutChanged = playbackButtonChanged
+                                || AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
                                 || ShuffleButton.IsVisible != value.SupportsShuffling
                                 || RepeatButton.IsVisible != value.SupportsRepeat;
+
             SessionNameNode.String = TrackMetadata.GetFriendlyAppName(value);
             TitleNode.String = value.Title.IsNullOrEmpty() ? "Unknown Title" : value.Title;
             ArtistNode.String = value.Artist.IsNullOrEmpty() ? "Unknown Artist" : value.Artist;
             AlbumNode.IsVisible = !value.Album.IsNullOrEmpty();
             if (AlbumNode.IsVisible) AlbumNode.String = value.Album;
             DurationTimeNode.String = FormatTime(value.DurationSeconds);
-            PlayPauseButton.String = value.PlaybackStatus == "Playing" ? "Pause" : "Play";
+
+            if (playbackButtonChanged)
+            {
+                PlayButton.IsVisible = !isPlaying;
+                pauseButton.IsVisible = isPlaying;
+            }
 
             if (value.DurationSeconds <= 0f)
             {
@@ -221,7 +230,7 @@ public abstract class LayoutResNode : ResNode
         const float rowHeight = 26f;
         const float spacing = 6f;
 
-        SourcesButton.Size = new Vector2(80f, rowHeight);
+        SourcesButton.Size = new Vector2(rowHeight, rowHeight);
         SourcesButton.X = width - SourcesButton.Width;
         BgmToggleCheckbox.Position = new Vector2(
             SourcesButton.X - spacing - BgmToggleCheckbox.Width,
@@ -253,6 +262,43 @@ public abstract class LayoutResNode : ResNode
         if (displayedPositionSeconds == seconds) return;
         displayedPositionSeconds = seconds;
         PositionTimeNode.String = FormatTime(seconds);
+    }
+
+    public static IDalamudTextureWrap RenderMediaIcon(FontAwesomeIcon icon)
+    {
+        var drawParams = new SeStringDrawParams
+        {
+            ScreenOffset = Vector2.Zero,
+            Font = UiBuilder.IconFont,
+            FontSize = 16f,
+            Color = 0xFFFFFFFF,
+            Edge = false,
+            Shadow = false
+        };
+
+        var glyph = Encoding.UTF8.GetBytes(icon.ToIconString());
+        return Plugin.TextureProvider.CreateTextureFromSeString(glyph, drawParams, $"ProxyPlayer {icon}");
+    }
+
+    private ImGuiIconButtonNode CreateMediaButton(
+        FontAwesomeIcon icon, string tooltip, Action onClick)
+    {
+        var button = new ImGuiIconButtonNode
+        {
+            Size = new Vector2(32f, 32f),
+            TextTooltip = tooltip,
+            OnClick = onClick
+        };
+
+        SetMediaIcon(button, icon);
+        return button;
+    }
+
+    private void SetMediaIcon(ImGuiIconButtonNode button, FontAwesomeIcon icon)
+    {
+        var iconTex = RenderMediaIcon(icon);
+        button.ImageNode.TextureSize = iconTex.Size;
+        button.LoadTexture(iconTex);
     }
 
     private static string FormatTime(double seconds)

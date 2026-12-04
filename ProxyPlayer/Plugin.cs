@@ -88,8 +88,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 });
                 return;
             }
-            else
-                MediaSource = new MprisMediaSource();
+
+            MediaSource = new MprisMediaSource();
         }
         else
         {

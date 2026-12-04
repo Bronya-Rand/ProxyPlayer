@@ -24,7 +24,7 @@ public sealed class ConfigNativeWindow : NativeAddon
     protected override unsafe void OnSetup(AtkUnitBase* addon, Span<AtkValue> atkValueSpan)
     {
         base.OnSetup(addon, atkValueSpan);
-        SetWindowSize(300, 120);
+        SetWindowSize(300, 140);
 
         new VerticalListNode // Main
         {
@@ -57,6 +57,36 @@ public sealed class ConfigNativeWindow : NativeAddon
                             TextTooltip = "Set the player layout that ProxyPlayer should use when the window is open."
                         }
                     ]
+                },
+                new HorizontalFlexNode
+                {
+                    Height = 22f,
+                    AlignmentFlags = FlexFlags.FitWidth | FlexFlags.FitHeight | FlexFlags.CenterHorizontally,
+                    InitialNodes =
+                        [
+                            new TextNode
+                            {
+                                String = "Opacity"
+                            },
+                            new FloatSliderNode
+                            {
+                                NavIndex = 3,
+                                NavDown = 5,
+                                NavUp = 1,
+                                Width = ContentSize.X,
+                                Height = 22f,
+                                TextTooltip = "Controls the opacity of the window.",
+                                Min = 20f,
+                                Max = 100f,
+                                Step = 0.1f,
+                                Value = configuration.NativeWindowOpacity,
+                                OnValueChanged = value =>
+                                {
+                                    configuration.NativeWindowOpacity = value;
+                                    configuration.Save(); 
+                                }
+                            },
+                        ]
                 },
                 new CheckboxNode // KTK Toggle
                 {

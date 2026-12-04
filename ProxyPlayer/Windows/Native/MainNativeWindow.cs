@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
@@ -54,13 +53,13 @@ public sealed class MainNativeWindow : NativeAddon
     {
         base.OnSetup(addon, atkValueSpan);
 
-        SetWindowSize(new Vector2(470f, 220f));
+        SetWindowSize(Constants.NativeCompactWindowSize);
         playerLayouts[DisplayLayout.Compact] = new CompactPlayerNode(mediaSource, ContentSize)
         {
             OnRequestSessionList = () => sessionListModal.Open()
         };
 
-        SetWindowSize(new Vector2(480f, 420f));
+        SetWindowSize(Constants.NativePortraitWindowSize);
         playerLayouts[DisplayLayout.Portrait] = new PortraitPlayerNode(mediaSource, ContentSize)
         {
             OnRequestSessionList = () => sessionListModal.Open()
@@ -88,8 +87,10 @@ public sealed class MainNativeWindow : NativeAddon
 
         nodesReady = true;
         plugin.Configuration.OnDisplayLayoutChanged += HandleDisplayLayoutChanged;
+        plugin.Configuration.OnNativeWindowOpacityChanged += ApplyWindowOpacity;
         mediaSource.OnStateUpdated += HandleStateUpdated;
 
+        ApplyWindowOpacity(plugin.Configuration.NativeWindowOpacity);
         ApplyState(mediaSource.CurrentState);
         RefreshCoverArt();
     }
@@ -120,9 +121,19 @@ public sealed class MainNativeWindow : NativeAddon
     {
         mediaSource.OnStateUpdated -= HandleStateUpdated;
         plugin.Configuration.OnDisplayLayoutChanged -= HandleDisplayLayoutChanged;
+        plugin.Configuration.OnNativeWindowOpacityChanged -= ApplyWindowOpacity;
         nodesReady = false;
         coverArtGeneration++;
         coverArtBytes = null;
+    }
+
+    private void ApplyWindowOpacity(float opacity)
+    {
+        if (WindowNode is not WindowNode window) return;
+
+        var alpha = opacity / 100f;
+        window.BackgroundTextureNode.Alpha = alpha;
+        window.BackgroundImageNode.Alpha = alpha;
     }
 
     private void ApplyState(MediaState state)

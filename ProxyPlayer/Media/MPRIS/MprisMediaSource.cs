@@ -10,6 +10,7 @@ using Mpris.MediaPlayer2;
 using Mpris.MediaPlayer2.Player;
 using ProxyPlayer.Shared;
 using Tmds.DBus.Protocol;
+
 // XML in Interpolation
 // XML in Interpolation
 

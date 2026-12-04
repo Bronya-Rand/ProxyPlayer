@@ -10,6 +10,7 @@ public class Configuration : IPluginConfiguration
     private DisplayLayout playerDisplayLayout = DisplayLayout.Compact;
 
     private bool useNative;
+    private float nativeWindowOpacity = 100f;
 
     public DisplayLayout PlayerDisplayLayout
     {
@@ -34,6 +35,20 @@ public class Configuration : IPluginConfiguration
     }
 
     public int Version { get; set; } = 1;
+    public float NativeWindowOpacity
+    {
+        get => nativeWindowOpacity;
+        set
+        {
+            var opacity = float.IsFinite(value) ? Math.Clamp(value, 20f, 100f) : 100f;
+            if (nativeWindowOpacity == opacity) return;
+            nativeWindowOpacity = opacity;
+            OnNativeWindowOpacityChanged?.Invoke(opacity);
+        }
+    }
+
+    [field: NonSerialized]
+    public event Action<float>? OnNativeWindowOpacityChanged;
 
     [field: NonSerialized]
     public event Action<DisplayLayout>? OnDisplayLayoutChanged;
