@@ -6,7 +6,7 @@ using ProxyPlayer.Models;
 namespace ProxyPlayer.Windows.Native.Layout;
 
 /// <summary>
-/// Renders the player in a compact layout.
+///     Renders the player in a compact layout.
 /// </summary>
 public sealed class CompactPlayerNode : LayoutResNode
 {
@@ -24,23 +24,10 @@ public sealed class CompactPlayerNode : LayoutResNode
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
     {
-        const float buttonWidth = 80f;
-        const float buttonHeight = 26f;
-        var metadataWidth = Size.X - CoverArtNode.Width - 6f;
-
-        // Session Button / Name
-        SourcesButton.Width = buttonWidth;
-        SourcesButton.Height = buttonHeight;
-        SessionNameNode.Width = metadataWidth - buttonWidth - 6f;
-        SessionNameNode.Height = buttonHeight;
-
-        var sessionRow = new HorizontalListNode
-        {
-            Width = metadataWidth,
-            Height = buttonHeight,
-            ItemSpacing = 4f,
-            InitialNodes = [SessionNameNode, SourcesButton]
-        };
+        const float coverArtSpacing = 6f;
+        var metadataOffset = CoverArtNode.Width + coverArtSpacing;
+        var metadataWidth = Width - metadataOffset;
+        var sessionRow = BuildSessionRow(metadataWidth, centerSessionName: false);
 
         // Metadata: Session, Title -> Album
         var metadataColumn = new VerticalListNode
@@ -51,13 +38,17 @@ public sealed class CompactPlayerNode : LayoutResNode
             InitialNodes = [sessionRow, TitleNode, ArtistNode, AlbumNode]
         };
 
+        // Preserve the metadata offset when a session has no cover art.
+        var coverArtSlot = new ResNode { Size = CoverArtNode.Size };
+        CoverArtNode.AttachNode(coverArtSlot);
+
         var headerRow = new HorizontalListNode
         {
             Width = Size.X,
             Height = 85f,
             FitHeight = false,
-            ItemSpacing = 6f,
-            InitialNodes = [CoverArtNode, metadataColumn]
+            ItemSpacing = coverArtSpacing,
+            InitialNodes = [coverArtSlot, metadataColumn]
         };
 
         return new VerticalListNode

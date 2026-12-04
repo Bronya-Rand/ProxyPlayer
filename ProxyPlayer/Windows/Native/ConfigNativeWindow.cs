@@ -43,7 +43,7 @@ public sealed class ConfigNativeWindow : NativeAddon
                     [
                         new TextNode
                         {
-                            String = "Player Layout",
+                            String = "Player Layout"
                         },
                         new DropDownNode<DisplayLayout> // Display Layout
                         {

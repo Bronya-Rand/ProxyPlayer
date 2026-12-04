@@ -16,6 +16,7 @@ public abstract class LayoutResNode : ResNode
 {
     protected readonly TextNode AlbumNode;
     protected readonly TextNode ArtistNode;
+    protected readonly CheckboxNode BgmToggleCheckbox;
     protected readonly HorizontalFlexNode ControlsRow;
 
     // ATK Nodes
@@ -79,6 +80,13 @@ public abstract class LayoutResNode : ResNode
         DurationTimeNode = new TextNode { String = "00:00", AlignmentType = AlignmentType.TopRight, Height = 16f };
 
         // Media Controls
+        BgmToggleCheckbox = new CheckboxNode
+        {
+            Height = 22f,
+            String = "BGM",
+            IsChecked = !Plugin.GameConfig.System.GetBool("IsSndBgm"),
+            OnClick = value => Plugin.GameConfig.System.Set("IsSndBgm", value)
+        };
         SourcesButton = new TextButtonNode
         {
             String = "Sources",
@@ -123,17 +131,17 @@ public abstract class LayoutResNode : ResNode
     }
 
     /// <summary>
-    /// Opens the Session modal.
+    ///     Opens the Session modal.
     /// </summary>
     public Action? OnRequestSessionList { get; init; }
 
     /// <summary>
-    /// Sets the window size of the window.
+    ///     Sets the window size of the window.
     /// </summary>
     public abstract Vector2 PreferredWindowSize { get; }
 
     /// <summary>
-    /// Updates the metadata and player abilities on song/player change.
+    ///     Updates the metadata and player abilities on song/player change.
     /// </summary>
     public MediaState State
     {
@@ -173,7 +181,7 @@ public abstract class LayoutResNode : ResNode
     }
 
     /// <summary>
-    /// Handles updating the cover art on song/player switching with ownership.
+    ///     Handles updating the cover art on song/player switching with ownership.
     /// </summary>
     public IDalamudTextureWrap? CoverArt
     {
@@ -187,16 +195,14 @@ public abstract class LayoutResNode : ResNode
                 CoverArtNode.IsVisible = true;
             }
             else
-            {
                 CoverArtNode.IsVisible = false;
-            }
 
             if (wasVisible != CoverArtNode.IsVisible) RootLayout.RecalculateLayout();
         }
     }
 
     /// <summary>
-    /// Called by the derived class ctor after customizing node sizes.
+    ///     Called by the derived class ctor after customizing node sizes.
     /// </summary>
     protected void InitializeLayout()
     {
@@ -205,10 +211,34 @@ public abstract class LayoutResNode : ResNode
     }
 
     /// <summary>
-    /// Builds the UI for the ResNode from a derived class.
+    ///     Builds the UI for the ResNode from a derived class.
     /// </summary>
     /// <returns></returns>
     protected abstract NodeBase BuildLayout();
+
+    protected ResNode BuildSessionRow(float width, bool centerSessionName)
+    {
+        const float rowHeight = 26f;
+        const float spacing = 6f;
+
+        SourcesButton.Size = new Vector2(80f, rowHeight);
+        SourcesButton.X = width - SourcesButton.Width;
+        BgmToggleCheckbox.Position = new Vector2(
+            SourcesButton.X - spacing - BgmToggleCheckbox.Width,
+            (rowHeight - BgmToggleCheckbox.Height) / 2f);
+
+        var titleRight = BgmToggleCheckbox.X - spacing;
+        var titleLeft = centerSessionName ? width - titleRight : 0f;
+        SessionNameNode.AlignmentType = centerSessionName ? AlignmentType.Center : AlignmentType.Left;
+        SessionNameNode.Size = new Vector2(Math.Max(0f, titleRight - titleLeft), rowHeight);
+        SessionNameNode.X = titleLeft;
+
+        var row = new ResNode { Size = new Vector2(width, rowHeight) };
+        SessionNameNode.AttachNode(row);
+        BgmToggleCheckbox.AttachNode(row);
+        SourcesButton.AttachNode(row);
+        return row;
+    }
 
     public void UpdateProgress(MediaState state)
     {

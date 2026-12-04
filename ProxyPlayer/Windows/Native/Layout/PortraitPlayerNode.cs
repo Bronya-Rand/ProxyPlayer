@@ -8,7 +8,7 @@ using ProxyPlayer.Models;
 namespace ProxyPlayer.Windows.Native.Layout;
 
 /// <summary>
-/// Renders the player in a portrait layout.
+///     Renders the player in a portrait layout.
 /// </summary>
 public sealed class PortraitPlayerNode : LayoutResNode
 {
@@ -17,7 +17,6 @@ public sealed class PortraitPlayerNode : LayoutResNode
         Size = contentSize;
         CoverArtNode.Size = new Vector2(180f, 180f);
 
-        SessionNameNode.AlignmentType = AlignmentType.Center;
         TitleNode.AlignmentType = AlignmentType.Center;
         ArtistNode.AlignmentType = AlignmentType.Center;
         AlbumNode.AlignmentType = AlignmentType.Center;
@@ -31,23 +30,7 @@ public sealed class PortraitPlayerNode : LayoutResNode
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
     {
-        const float buttonWidth = 80f;
-        const float buttonHeight = 26f;
-
-        SourcesButton.Width = buttonWidth;
-        SourcesButton.Height = buttonHeight;
-        SessionNameNode.Width = Size.X - buttonWidth - 6f;
-        SessionNameNode.Height = buttonHeight;
-
-        // Session Name / Button
-        var topRow = new HorizontalFlexNode
-        {
-            Width = Size.X,
-            Height = buttonHeight,
-            ItemSpacing = 6f,
-            AlignmentFlags = FlexFlags.FitHeight | FlexFlags.CenterHorizontally,
-            InitialNodes = [new ResNode { Width = Size.X / 4 }, SessionNameNode, SourcesButton]
-        };
+        var topRow = BuildSessionRow(Width, centerSessionName: true);
 
         // Cover Art
         var coverRow = new HorizontalFlexNode
