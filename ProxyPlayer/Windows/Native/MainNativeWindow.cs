@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.BaseTypes;
 using KamiToolKit.Nodes;
@@ -99,7 +100,10 @@ public sealed class MainNativeWindow : NativeAddon
     {
         base.OnUpdate(addon);
 
-        if (nodesReady && ActiveLayout.IsVisible)
+        if (!nodesReady) return;
+
+        ApplyWindowOpacity(plugin.Configuration.NativeWindowOpacity);
+        if (ActiveLayout.IsVisible)
             ActiveLayout.UpdateProgress(mediaSource.CurrentState);
     }
 
@@ -127,13 +131,15 @@ public sealed class MainNativeWindow : NativeAddon
         coverArtBytes = null;
     }
 
-    private void ApplyWindowOpacity(float opacity)
+    private unsafe void ApplyWindowOpacity(float opacity)
     {
-        if (WindowNode is not WindowNode window) return;
+        var addon = InternalAddon;
+        if (addon is null) return;
 
-        var alpha = opacity / 100f;
-        window.BackgroundTextureNode.Alpha = alpha;
-        window.BackgroundImageNode.Alpha = alpha;
+        var isFocused = RaptureAtkUnitManager.Instance()->FocusedAddon == addon;
+        var alpha = isFocused ? byte.MaxValue : (byte)MathF.Round(opacity * byte.MaxValue / 100f);
+        if (addon->Alpha != alpha)
+            addon->SetAlpha(alpha);
     }
 
     private void ApplyState(MediaState state)
