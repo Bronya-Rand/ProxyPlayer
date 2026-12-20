@@ -102,6 +102,7 @@ public sealed class MainNativeWindow : NativeAddon
 
         if (!nodesReady) return;
 
+        RespectCloseAll = plugin.Configuration.CloseOnEscape;
         ApplyWindowOpacity(plugin.Configuration.NativeWindowOpacity);
         if (ActiveLayout.IsVisible)
             ActiveLayout.UpdateProgress(mediaSource.CurrentState);

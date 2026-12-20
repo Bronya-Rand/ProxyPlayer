@@ -35,6 +35,13 @@ public class Configuration : IPluginConfiguration
     }
 
     public int Version { get; set; } = 1;
+
+    /// <summary>
+    ///     Whether the player window closes when pressing Escape (the default behaviour of both ImGui windows
+    ///     in Dalamud and native addons).
+    /// </summary>
+    public bool CloseOnEscape { get; set; } = true;
+
     public float NativeWindowOpacity
     {
         get => nativeWindowOpacity;

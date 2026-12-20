@@ -51,5 +51,12 @@ public class ConfigWindow : Window, IDisposable
             configuration.UseNative = useNative;
             configuration.Save();
         }
+
+        var closeOnEscape = configuration.CloseOnEscape;
+        if (ImGui.Checkbox("Close player with Escape###ProxyPlayerCloseOnEscape", ref closeOnEscape))
+        {
+            configuration.CloseOnEscape = closeOnEscape;
+            configuration.Save();
+        }
     }
 }

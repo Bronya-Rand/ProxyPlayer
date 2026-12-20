@@ -24,7 +24,7 @@ public sealed class ConfigNativeWindow : NativeAddon
     protected override unsafe void OnSetup(AtkUnitBase* addon, Span<AtkValue> atkValueSpan)
     {
         base.OnSetup(addon, atkValueSpan);
-        SetWindowSize(300, 140);
+        SetWindowSize(300, 170);
 
         new VerticalListNode // Main
         {
@@ -100,6 +100,19 @@ public sealed class ConfigNativeWindow : NativeAddon
                     OnClick = value =>
                     {
                         configuration.UseNative = value;
+                        configuration.Save();
+                    }
+                },
+                new CheckboxNode // Escape
+                {
+                    String = "Close player with Escape",
+                    Width = ContentSize.X,
+                    Height = 22f,
+                    TextTooltip = "When off, pressing Escape no longer closes the player window.",
+                    IsChecked = configuration.CloseOnEscape,
+                    OnClick = value =>
+                    {
+                        configuration.CloseOnEscape = value;
                         configuration.Save();
                     }
                 }

@@ -57,6 +57,8 @@ public sealed class MainWindow : Window, IDisposable
 
     public override void PreDraw()
     {
+        RespectCloseHotkey = plugin.Configuration.CloseOnEscape;
+
         var minSize = plugin.Configuration.PlayerDisplayLayout == DisplayLayout.Compact
                           ? CompactMinSize
                           : PortraitMinSize;
