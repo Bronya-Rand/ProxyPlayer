@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Windowing;
@@ -8,6 +9,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using KamiToolKit;
 using ProxyPlayer.Helpers;
 using ProxyPlayer.Media;
@@ -53,6 +55,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     [PluginService]
     internal static IChatGui ChatGui { get; private set; } = null!;
+
+    [PluginService]
+    internal static ICondition Condition { get; private set; } = null!;
 
     [PluginService]
     internal static IGameConfig GameConfig { get; private set; } = null!;
@@ -132,6 +137,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
 
         Framework.Update += DtrDisplay.UpdateDtr;
+        Framework.Update += ReopenNativeWindowIfNeeded;
     }
 
     public async ValueTask DisposeAsync()
@@ -140,6 +146,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         Framework.Update -= DtrDisplay.UpdateDtr;
+        Framework.Update -= ReopenNativeWindowIfNeeded;
 
         WindowSystem.RemoveAllWindows();
 
@@ -267,6 +274,58 @@ public sealed class Plugin : IAsyncDalamudPlugin
         }
 
         OnProxyCommand(command, trimmedArgs);
+    }
+
+    private const long ReopenDelayMs = 1500;
+    private long uiBackSince = -1;
+
+    /// <summary>
+    ///     True while the game is hiding or about to hide its UI: cutscenes, zoning/loading screens, or the user
+    ///     hid the UI via the hotkey.
+    /// </summary>
+    internal static unsafe bool IsGameHidingUi()
+    {
+        if (Condition[ConditionFlag.BetweenAreas]
+            || Condition[ConditionFlag.BetweenAreas51]
+            || Condition[ConditionFlag.WatchingCutscene]
+            || Condition[ConditionFlag.WatchingCutscene78]
+            || Condition[ConditionFlag.OccupiedInCutSceneEvent])
+            return true;
+
+        var atkModule = RaptureAtkModule.Instance();
+        return atkModule != null && !atkModule->IsUiVisible;
+    }
+
+    private void ReopenNativeWindowIfNeeded(IFramework _)
+    {
+        if (!MainNativeWindow.ReopenPending) return;
+
+        if (!Configuration.UseNative || !Configuration.ReopenAfterHide || !ClientState.IsLoggedIn)
+        {
+            MainNativeWindow.ReopenPending = false;
+            return;
+        }
+
+        if (MainNativeWindow.IsOpen)
+        {
+            MainNativeWindow.ReopenPending = false;
+            return;
+        }
+
+        // Wait until the UI has been back for a moment, otherwise the game just hides the new window again.
+        if (IsGameHidingUi())
+        {
+            uiBackSince = -1;
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        if (uiBackSince < 0) uiBackSince = now;
+        if (now - uiBackSince < ReopenDelayMs) return;
+
+        uiBackSince = -1;
+        MainNativeWindow.ReopenPending = false;
+        MainNativeWindow.Open();
     }
 
     public void CloseAllUi()

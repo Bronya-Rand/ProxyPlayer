@@ -24,7 +24,7 @@ public sealed class ConfigNativeWindow : NativeAddon
     protected override unsafe void OnSetup(AtkUnitBase* addon, Span<AtkValue> atkValueSpan)
     {
         base.OnSetup(addon, atkValueSpan);
-        SetWindowSize(300, 170);
+        SetWindowSize(300, 200);
 
         new VerticalListNode // Main
         {
@@ -113,6 +113,20 @@ public sealed class ConfigNativeWindow : NativeAddon
                     OnClick = value =>
                     {
                         configuration.CloseOnEscape = value;
+                        configuration.Save();
+                    }
+                },
+                new CheckboxNode // Reopen
+                {
+                    String = "Reopen after cutscenes/zoning",
+                    Width = ContentSize.X,
+                    Height = 22f,
+                    TextTooltip = "The game closes native windows when it hides the UI (cutscenes, zone changes). "
+                                  + "When on, the player reopens afterwards.",
+                    IsChecked = configuration.ReopenAfterHide,
+                    OnClick = value =>
+                    {
+                        configuration.ReopenAfterHide = value;
                         configuration.Save();
                     }
                 }

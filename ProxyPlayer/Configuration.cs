@@ -42,6 +42,12 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public bool CloseOnEscape { get; set; } = true;
 
+    /// <summary>
+    ///     The native player window gets closed whenever the game hides its UI (cutscenes, zone changes, loading
+    ///     screens). When enabled, it is reopened once the game shows the UI again.
+    /// </summary>
+    public bool ReopenAfterHide { get; set; } = true;
+
     public float NativeWindowOpacity
     {
         get => nativeWindowOpacity;

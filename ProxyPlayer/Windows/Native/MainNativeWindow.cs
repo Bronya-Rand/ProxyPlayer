@@ -32,6 +32,12 @@ public sealed class MainNativeWindow : NativeAddon
     private EmptySessionViewNode emptySessionNode = null!;
     private bool nodesReady;
 
+    /// <summary>
+    ///     True if the game hid (and thereby closed) the window, e.g. for a cutscene or zone change, as opposed to the
+    ///     user closing it.
+    /// </summary>
+    public bool ReopenPending { get; set; }
+
     [SetsRequiredMembers]
     public MainNativeWindow(Plugin plugin, IMediaSource mediaSource)
     {
@@ -110,6 +116,14 @@ public sealed class MainNativeWindow : NativeAddon
 
     protected override unsafe void OnHide(AtkUnitBase* addon)
     {
+        // KamiToolKit closes native addons whenever the game hides them. If that happens because the game hides
+        // its UI (and not because we or the user closed it), remember it so the window can be reopened later.
+        if (Plugin.IsGameHidingUi())
+        {
+            ReopenPending = true;
+            Plugin.Log.Debug("Native player hidden by the game, will reopen when the UI is back.");
+        }
+
         sessionListModal.Close();
         InvalidateNodes();
         base.OnHide(addon);
@@ -246,6 +260,7 @@ public sealed class MainNativeWindow : NativeAddon
     {
         sessionListModal.Close();
         Close();
+        ReopenPending = false;
     }
 
     public override void Dispose()
