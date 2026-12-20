@@ -152,6 +152,9 @@ public sealed class PipeServer
                         case MediaCommand.Previous: await media.PreviousAsync(); break;
                         case MediaCommand.ToggleShuffle: await media.ToggleShuffleAsync(); break;
                         case MediaCommand.ToggleRepeat: await media.CycleRepeatModeAsync(); break;
+                        case MediaCommand.SetVolume:
+                            if (message.Value is { } volume) media.SetVolume(volume);
+                            break;
                         case MediaCommand.SelectSession:
                             if (message.TargetAppId != null)
                                 media.SetSelectedSession(message.TargetAppId);
@@ -196,6 +199,8 @@ public sealed class PipeServer
             SupportsRepeat = media.SupportsRepeat,
             SupportsShuffling = media.SupportsShuffle,
             SupportsStop = media.SupportsStop,
+            SupportsVolume = media.Volume.HasValue,
+            Volume = media.Volume ?? 0,
             IsShuffleActive = media.IsShuffleActive ?? false,
             RepeatMode = media.AutoRepeatMode?.ToString() ?? "None",
             HasThumbnail = blobs.ContainsKey(BlobKeys.Thumbnail)

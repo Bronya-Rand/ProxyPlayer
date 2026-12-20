@@ -11,7 +11,8 @@ public enum MediaCommand
     SelectSession,
     Stop,
     ToggleShuffle,
-    ToggleRepeat
+    ToggleRepeat,
+    SetVolume
 }
 
 /// <summary>
@@ -40,10 +41,14 @@ public sealed class MediaState
     public bool SupportsShuffling { get; set; }
     public bool SupportsRepeat { get; set; }
     public bool SupportsStop { get; set; }
+    public bool SupportsVolume { get; set; }
 
     // Current Active States
     public bool IsShuffleActive { get; set; }
     public string RepeatMode { get; set; } = "None";
+
+    /// <summary>Volume of the active player/app, 0.0 - 1.0. Only meaningful if <see cref="SupportsVolume" />.</summary>
+    public double Volume { get; set; }
 }
 
 /// <summary>
@@ -58,6 +63,9 @@ public sealed class MediaCommandMessage
 {
     public MediaCommand Command { get; set; }
     public string? TargetAppId { get; set; }
+
+    /// <summary>Command argument, e.g. the volume (0.0 - 1.0) for <see cref="MediaCommand.SetVolume" />.</summary>
+    public double? Value { get; set; }
 }
 
 public sealed class MessageEnvelope<T>

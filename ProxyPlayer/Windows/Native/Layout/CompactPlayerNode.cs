@@ -13,13 +13,15 @@ public sealed class CompactPlayerNode : LayoutResNode
     public CompactPlayerNode(IMediaSource mediaSource, Vector2 contentSize) : base(mediaSource)
     {
         Size = contentSize;
+        VolumeSliderNode.Width = contentSize.X;
 
         CoverArtNode.Size = new Vector2(85f, 85f);
         InitializeLayout();
     }
 
     /// <inheritdoc />
-    public override Vector2 PreferredWindowSize => Constants.NativeCompactWindowSize;
+    public override Vector2 PreferredWindowSize =>
+        Constants.NativeCompactWindowSize + new Vector2(0f, VolumeExtraHeight);
 
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
@@ -56,7 +58,7 @@ public sealed class CompactPlayerNode : LayoutResNode
             Width = Size.X,
             FitWidth = true,
             ItemSpacing = 6f,
-            InitialNodes = [headerRow, ProgressBarNode, TimeRow, ControlsRow]
+            InitialNodes = [headerRow, ProgressBarNode, TimeRow, ControlsRow, VolumeSliderNode]
         };
     }
 }

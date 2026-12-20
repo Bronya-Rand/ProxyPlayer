@@ -34,6 +34,7 @@ public abstract class LayoutResNode : ResNode
     protected readonly ImGuiIconButtonNode PrevButton;
 
     protected readonly ProgressBarNode ProgressBarNode;
+    protected readonly SliderNode VolumeSliderNode;
     protected readonly ImGuiIconButtonNode RepeatButton;
     protected readonly TextNode SessionNameNode;
     protected readonly ImGuiIconButtonNode ShuffleButton;
@@ -44,6 +45,16 @@ public abstract class LayoutResNode : ResNode
     private readonly ImGuiIconButtonNode pauseButton;
     protected LayoutListNode RootLayout = null!;
     private long displayedPositionSeconds = -1;
+
+    // Volume slider state. The slider raises OnValueChanged for programmatic changes too, so those are suppressed,
+    // and state updates are ignored while the user is dragging so the slider doesn't jump back.
+    private const int VolumeSendIntervalMs = 50;
+    private const int VolumeUserActiveMs = 600;
+    private const float VolumeRowHeight = 22f;
+    private int? pendingVolumePercent;
+    private bool suppressVolumeEvents;
+    private long volumeLastSentTick;
+    private long volumeUserTick = -VolumeUserActiveMs;
 
     protected LayoutResNode(IMediaSource mediaSource)
     {
@@ -77,6 +88,18 @@ public abstract class LayoutResNode : ResNode
             TextColor = new Vector4(0.7f, 0.7f, 0.7f, 1f),
             Height = 16f,
             TextFlags = TextFlags.Ellipsis
+        };
+
+        // Volume (only visible if the player supports it)
+        VolumeSliderNode = new SliderNode
+        {
+            Height = VolumeRowHeight,
+            Min = 0,
+            Max = 100,
+            Step = 1,
+            IsVisible = false,
+            TextTooltip = "Volume",
+            OnValueChanged = HandleVolumeSliderChanged
         };
 
         // Progress / Duration
@@ -141,6 +164,81 @@ public abstract class LayoutResNode : ResNode
     public abstract Vector2 PreferredWindowSize { get; }
 
     /// <summary>
+    ///     Extra window height needed for the volume row, if it is shown.
+    /// </summary>
+    protected float VolumeExtraHeight => VolumeSliderNode.IsVisible ? VolumeRowHeight + 6f : 0f;
+
+    private bool IsVolumeUserActive =>
+        pendingVolumePercent != null || Environment.TickCount64 - volumeUserTick < VolumeUserActiveMs;
+
+    /// <summary>
+    ///     Recalculates the layout and redraws the volume slider's fill.
+    /// </summary>
+    /// <remarks>
+    ///     Resizing a slider resets its fill (progress) width to 0, and the game only redraws it when the value
+    ///     changes. So after every layout pass, nudge the value off and back to the same value.
+    /// </remarks>
+    private void RecalculateLayout()
+    {
+        RootLayout.RecalculateLayout();
+        if (!VolumeSliderNode.IsVisible) return;
+
+        var value = VolumeSliderNode.Value;
+        suppressVolumeEvents = true;
+        VolumeSliderNode.Value = value >= 100 ? 99 : value + 1;
+        VolumeSliderNode.Value = value;
+        suppressVolumeEvents = false;
+    }
+
+    /// <summary>
+    ///     Keeps the volume slider's fill in sync with its value.
+    /// </summary>
+    /// <remarks>
+    ///     The game only resizes the fill (progress) texture on its own value updates, and resizing the slider resets it
+    ///     to 0. Setting it explicitly makes sure it's always drawn. While the user drags, the game handles it.
+    /// </remarks>
+    public void UpdateVolumeVisual()
+    {
+        if (!VolumeSliderNode.IsVisible || IsVolumeUserActive) return;
+
+        var track = VolumeSliderNode.SliderBackgroundButtonNode.Width;
+        if (track <= 0f) return;
+
+        var knob = VolumeSliderNode.SliderForegroundButtonNode;
+        var fill = knob.X > 1f
+                       ? knob.X + (knob.Width / 2f)
+                       : track * Math.Clamp(VolumeSliderNode.Value, 0, 100) / 100f;
+        fill = Math.Clamp(fill, 0f, track);
+
+        var progress = VolumeSliderNode.ProgressTextureNode;
+        if (Math.Abs(progress.Width - fill) > 0.5f)
+            progress.Width = fill;
+    }
+
+    private void HandleVolumeSliderChanged(int percent)
+    {
+        if (suppressVolumeEvents) return;
+
+        pendingVolumePercent = percent;
+        volumeUserTick = Environment.TickCount64;
+    }
+
+    /// <summary>
+    ///     Sends a pending volume change (throttled), so dragging doesn't flood the player and the final value is sent.
+    /// </summary>
+    public void FlushVolume()
+    {
+        if (pendingVolumePercent is not { } percent) return;
+
+        var now = Environment.TickCount64;
+        if (now - volumeLastSentTick < VolumeSendIntervalMs) return;
+
+        volumeLastSentTick = now;
+        pendingVolumePercent = null;
+        _ = MediaSource.SetVolumeAsync(percent / 100.0);
+    }
+
+    /// <summary>
     ///     Updates the metadata and player abilities on song/player change.
     /// </summary>
     public MediaState State
@@ -153,6 +251,20 @@ public abstract class LayoutResNode : ResNode
                                 || AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
                                 || ShuffleButton.IsVisible != value.SupportsShuffling
                                 || RepeatButton.IsVisible != value.SupportsRepeat;
+
+            var showVolume = value.SupportsVolume;
+            layoutChanged |= VolumeSliderNode.IsVisible != showVolume;
+            VolumeSliderNode.IsVisible = showVolume;
+            if (showVolume && !IsVolumeUserActive)
+            {
+                var percent = (int)Math.Round(Math.Clamp(value.Volume, 0.0, 1.0) * 100);
+                if (VolumeSliderNode.Value != percent)
+                {
+                    suppressVolumeEvents = true;
+                    VolumeSliderNode.Value = percent;
+                    suppressVolumeEvents = false;
+                }
+            }
 
             SessionNameNode.String = TrackMetadata.GetFriendlyAppName(value);
             TitleNode.String = value.Title.IsNullOrEmpty() ? "Unknown Title" : value.Title;
@@ -185,7 +297,7 @@ public abstract class LayoutResNode : ResNode
             };
 
             UpdateProgress(value);
-            if (layoutChanged) RootLayout.RecalculateLayout();
+            if (layoutChanged) RecalculateLayout();
         }
     }
 
@@ -206,7 +318,7 @@ public abstract class LayoutResNode : ResNode
             else
                 CoverArtNode.IsVisible = false;
 
-            if (wasVisible != CoverArtNode.IsVisible) RootLayout.RecalculateLayout();
+            if (wasVisible != CoverArtNode.IsVisible) RecalculateLayout();
         }
     }
 

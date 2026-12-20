@@ -35,7 +35,7 @@ public abstract class MediaSourceBase : IMediaSource
         return false;
     }
 
-    public abstract Task SendCommandAsync(MediaCommand command, string? targetAppId = null);
+    public abstract Task SendCommandAsync(MediaCommand command, string? targetAppId = null, double? value = null);
 
     public void Dispose()
     {

@@ -89,7 +89,7 @@ public sealed class SmtcMediaSource : MediaSourceBase
         }
     }
 
-    public override async Task SendCommandAsync(MediaCommand command, string? targetAppId = null)
+    public override async Task SendCommandAsync(MediaCommand command, string? targetAppId = null, double? value = null)
     {
         await commandLock.WaitAsync(Cts.Token).ConfigureAwait(false);
         try
@@ -103,7 +103,7 @@ public sealed class SmtcMediaSource : MediaSourceBase
             }
 
             await WriteMessageAsync(commandPipe,
-                                    new MediaCommandMessage { Command = command, TargetAppId = targetAppId },
+                                    new MediaCommandMessage { Command = command, TargetAppId = targetAppId, Value = value },
                                     Cts.Token);
         }
         catch (Exception ex)

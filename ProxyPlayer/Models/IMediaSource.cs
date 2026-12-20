@@ -41,7 +41,7 @@ public interface IMediaSource : IDisposable
     /// <param name="command">The command to send.</param>
     /// <param name="targetAppId">The ID of the application to target, or null to target the default application.</param>
     /// <returns></returns>
-    Task SendCommandAsync(MediaCommand command, string? targetAppId = null);
+    Task SendCommandAsync(MediaCommand command, string? targetAppId = null, double? value = null);
 
     bool TryGetThumbnail(out byte[] thumbnail)
     {
@@ -76,6 +76,11 @@ public interface IMediaSource : IDisposable
     Task ToggleRepeatAsync()
     {
         return SendCommandAsync(MediaCommand.ToggleRepeat);
+    }
+
+    Task SetVolumeAsync(double volume)
+    {
+        return SendCommandAsync(MediaCommand.SetVolume, null, volume);
     }
 
     Task SelectSessionAsync(string appId)

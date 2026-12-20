@@ -104,7 +104,11 @@ public sealed class MainNativeWindow : NativeAddon
 
         ApplyWindowOpacity(plugin.Configuration.NativeWindowOpacity);
         if (ActiveLayout.IsVisible)
+        {
             ActiveLayout.UpdateProgress(mediaSource.CurrentState);
+            ActiveLayout.FlushVolume();
+            ActiveLayout.UpdateVolumeVisual();
+        }
     }
 
     protected override unsafe void OnHide(AtkUnitBase* addon)
@@ -149,6 +153,10 @@ public sealed class MainNativeWindow : NativeAddon
         var isPlaying = !isDisconnected && !hasNoSession;
         var activeLayout = ActiveLayout;
 
+        // Apply the state first: the preferred window height depends on whether the volume row is visible.
+        if (isPlaying)
+            activeLayout.State = state;
+
         if (Size != activeLayout.PreferredWindowSize)
             SetWindowSize(activeLayout.PreferredWindowSize);
         contentRoot.Position = ContentStartPosition;
@@ -163,9 +171,6 @@ public sealed class MainNativeWindow : NativeAddon
 
         foreach (var layoutNode in playerLayouts.Values)
             layoutNode.IsVisible = isPlaying && layoutNode == activeLayout;
-
-        if (isPlaying)
-            activeLayout.State = state;
     }
 
     private void RefreshCoverArt()
