@@ -170,7 +170,7 @@ public sealed class MprisMediaSource : MediaSourceBase
         }
     }
 
-    public override async Task SendCommandAsync(MediaCommand command, string? targetAppId = null)
+    public override async Task SendCommandAsync(MediaCommand command, string? targetAppId = null, double? value = null)
     {
         if (dBus == null || Cts.IsCancellationRequested) return;
 
@@ -220,6 +220,15 @@ public sealed class MprisMediaSource : MediaSourceBase
                 };
                 await player.SetLoopStatusAsync(nextRepeat).ConfigureAwait(false);
                 break;
+            case MediaCommand.SetVolume:
+                if (value is not { } volume || !double.IsFinite(volume)) break;
+                volume = Math.Clamp(volume, 0.0, 1.0);
+                await player.SetVolumeAsync(volume).ConfigureAwait(false);
+
+                // Not every player emits PropertiesChanged for Volume, so reflect it locally right away.
+                CurrentState.Volume = volume;
+                NotifyStateUpdated();
+                break;
             case MediaCommand.SelectSession:
                 break;
             default:
@@ -263,6 +272,16 @@ public sealed class MprisMediaSource : MediaSourceBase
             var loopStatus = await SafeGetAsync(proxy.GetLoopStatusAsync, "None").ConfigureAwait(false);
             var shuffle = await SafeGetAsync(proxy.GetShuffleAsync, false).ConfigureAwait(false);
             var positionUs = await SafeGetAsync(proxy.GetPositionAsync, 0L).ConfigureAwait(false);
+            // Volume is optional in MPRIS; a player that doesn't implement it simply has no volume control.
+            double? volume = null;
+            try
+            {
+                volume = await proxy.GetVolumeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Debug(ex, $"{selectedPlayer} does not expose Volume");
+            }
 
             lastKnownPositionSeconds = positionUs / UsToSeconds;
             lastKnownPositionUpdatedUtc = DateTimeOffset.UtcNow;
@@ -309,6 +328,8 @@ public sealed class MprisMediaSource : MediaSourceBase
                 SupportsShuffling = true, // MPRIS doesn't provide a way to query this, assume true
                 SupportsRepeat = true,
                 SupportsStop = true, // Mandatory according to MPRIS spec
+                SupportsVolume = volume.HasValue,
+                Volume = volume ?? 0,
                 IsShuffleActive = shuffle,
                 RepeatMode = loopStatus switch { "Track" => "Track", "Playlist" => "List", _ => "None" },
                 HasThumbnail = blobs.ContainsKey(BlobKeys.Thumbnail)

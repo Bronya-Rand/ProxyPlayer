@@ -10,5 +10,6 @@ ProxyPlayer is a simple plugin for XIV that lets use control what's playing on y
   - Next/Previous
   - Shuffle/Repeat (on some players)
   - Current Progress/Duration (on some players)
+  - Volume (on players that expose it: MPRIS `Volume` on Linux, the app's volume mixer session on Windows)
   - Metadata
 - Compact/Portrait UI

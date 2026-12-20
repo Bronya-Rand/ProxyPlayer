@@ -42,10 +42,20 @@ public sealed class MediaSessionService : IDisposable
     public bool? IsShuffleActive { get; private set; }
     public MediaPlaybackAutoRepeatMode? AutoRepeatMode { get; private set; }
 
+    /// <summary>
+    ///     Volume (0.0 - 1.0) of the active app's audio session, or null if it has none (or no session is active).
+    /// </summary>
+    public float? Volume { get; private set; }
+
     public string? SelectedSessionId { get; private set; }
+
+    private readonly CancellationTokenSource volumePollCts = new();
 
     public void Dispose()
     {
+        volumePollCts.Cancel();
+        volumePollCts.Dispose();
+
         if (currentSession != null)
         {
             currentSession.MediaPropertiesChanged -= OnMediaPropertiesChanged;
@@ -67,6 +77,7 @@ public sealed class MediaSessionService : IDisposable
         try
         {
             sessionManager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            _ = Task.Run(() => PollVolumeAsync(volumePollCts.Token));
             sessionsChangedHandler = (_, _) => RefreshActiveSession();
             sessionManager.SessionsChanged += sessionsChangedHandler;
             RefreshActiveSession();
@@ -136,6 +147,7 @@ public sealed class MediaSessionService : IDisposable
             _ = RefreshMediaPropertiesAsync();
             RefreshPlaybackInfo();
             RefreshTimelineProperties(true);
+            Volume = AppVolume.Get(CurrentVolumeTokens());
         }
         else
         {
@@ -152,6 +164,7 @@ public sealed class MediaSessionService : IDisposable
             SupportsStop = false;
             IsShuffleActive = null;
             AutoRepeatMode = null;
+            Volume = null;
             OnSessionChanged?.Invoke();
         }
     }
@@ -245,6 +258,39 @@ public sealed class MediaSessionService : IDisposable
         AutoRepeatMode = playbackInfo.AutoRepeatMode;
 
         OnSessionChanged?.Invoke();
+    }
+
+    private string[] CurrentVolumeTokens() => AppVolume.TokensFor(currentSession?.SourceAppUserModelId);
+
+    /// <summary>
+    ///     Sets the volume (0.0 - 1.0) of the active app.
+    /// </summary>
+    public void SetVolume(double volume)
+    {
+        if (currentSession == null || !double.IsFinite(volume)) return;
+
+        AppVolume.Set(CurrentVolumeTokens(), (float)volume);
+        Volume = Math.Clamp((float)volume, 0f, 1f);
+        OnSessionChanged?.Invoke();
+    }
+
+    /// <summary>
+    ///     SMTC doesn't raise events for volume changes (e.g. via the Windows mixer), so check it periodically.
+    /// </summary>
+    private async Task PollVolumeAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                var current = currentSession == null ? null : AppVolume.Get(CurrentVolumeTokens());
+                if (current == Volume) continue;
+                Volume = current;
+                OnSessionChanged?.Invoke();
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     public async Task PlayPauseSessionAsync()

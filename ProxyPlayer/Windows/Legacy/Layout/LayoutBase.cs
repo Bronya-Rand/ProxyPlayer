@@ -14,6 +14,14 @@ public abstract class LayoutBase : ILayoutBase
 {
     private const FontAwesomeIcon SyncIcon = FontAwesomeIcon.Sync;
     private const float ProgressBarHeight = 2f;
+    private const int VolumeSendIntervalMs = 50;
+
+    // Slider state is static as only one layout is drawn at a time. While dragging, the slider shows the
+    // dragged value rather than the (delayed) state of the player.
+    private static bool volumeDragging;
+    private static int volumeDragPercent;
+    private static long volumeLastSentTick;
+
     public Action? OnRequestSessionListOpen { get; set; }
 
     public abstract void Draw(MediaState mediaState, IMediaSource mediaSource, TextureCache texture);
@@ -52,6 +60,43 @@ public abstract class LayoutBase : ILayoutBase
 
                 ImGui.Text(durationText);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Draws the volume slider if the active player supports volume control.
+    /// </summary>
+    /// <param name="mediaState">The media state to draw the slider for.</param>
+    /// <param name="mediaSource">The media source to send the volume to.</param>
+    /// <param name="width">The available width space in the media window.</param>
+    private static void DrawVolumeSlider(MediaState mediaState, IMediaSource mediaSource, float width)
+    {
+        if (!mediaState.SupportsVolume) return;
+
+        var percent = volumeDragging
+                          ? volumeDragPercent
+                          : (int)Math.Round(Math.Clamp(mediaState.Volume, 0.0, 1.0) * 100);
+
+        ImGui.SetNextItemWidth(width);
+        if (ImGui.SliderInt("##ProxyPlayerVolume", ref percent, 0, 100, "Volume %d%%"))
+        {
+            volumeDragging = true;
+            volumeDragPercent = percent;
+
+            // Throttle while dragging so we don't flood the player with updates.
+            var now = Environment.TickCount64;
+            if (now - volumeLastSentTick >= VolumeSendIntervalMs)
+            {
+                volumeLastSentTick = now;
+                _ = mediaSource.SetVolumeAsync(percent / 100.0);
+            }
+        }
+
+        if (ImGui.IsItemDeactivated() && volumeDragging)
+        {
+            // Make sure the final value is sent.
+            _ = mediaSource.SetVolumeAsync(volumeDragPercent / 100.0);
+            volumeDragging = false;
         }
     }
 
@@ -185,6 +230,7 @@ public abstract class LayoutBase : ILayoutBase
 
         DrawProgressBar(state, width);
         DrawPlaybackControlsCentered(state, mediaSource, width);
+        DrawVolumeSlider(state, mediaSource, width);
     }
 
     protected static float MeasureTransportHeight(MediaState state, float width)
@@ -212,8 +258,11 @@ public abstract class LayoutBase : ILayoutBase
                 IncludeIcon(FontAwesomeIcon.Random);
         }
 
+        // Volume slider row (see DrawVolumeSlider)
+        var volumeHeight = state.SupportsVolume ? spacing.Y + ImGui.GetFrameHeight() : 0f;
+
         if (state.DurationSeconds <= 0f)
-            return controlsHeight;
+            return controlsHeight + volumeHeight;
 
         var position = TrackMetadata.GetInterpolatedPosition(state);
         var positionText = $"{TimeSpan.FromSeconds(position):mm\\:ss}";
@@ -232,6 +281,7 @@ public abstract class LayoutBase : ILayoutBase
                + spacing.Y
                + timesHeight
                + spacing.Y
-               + controlsHeight;
+               + controlsHeight
+               + volumeHeight;
     }
 }

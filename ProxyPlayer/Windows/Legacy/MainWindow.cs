@@ -61,6 +61,11 @@ public sealed class MainWindow : Window, IDisposable
                           ? CompactMinSize
                           : PortraitMinSize;
 
+        // The volume slider is an extra row; without this the persisted window size from before
+        // would clip it (the window has no scrollbar).
+        if (mediaSource.CurrentState.SupportsVolume)
+            minSize.Y += ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.Y;
+
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = minSize,

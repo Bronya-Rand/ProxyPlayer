@@ -25,7 +25,8 @@ public sealed class PortraitPlayerNode : LayoutResNode
     }
 
     /// <inheritdoc />
-    public override Vector2 PreferredWindowSize => Constants.NativePortraitWindowSize;
+    public override Vector2 PreferredWindowSize =>
+        Constants.NativePortraitWindowSize + new Vector2(0f, VolumeExtraHeight);
 
     /// <inheritdoc />
     protected override NodeBase BuildLayout()
@@ -47,6 +48,7 @@ public sealed class PortraitPlayerNode : LayoutResNode
         ArtistNode.Width = Size.X;
         AlbumNode.Width = Size.X;
         ProgressBarNode.Width = Size.X;
+        VolumeSliderNode.Width = Size.X;
 
         return new VerticalListNode
         {
@@ -61,7 +63,8 @@ public sealed class PortraitPlayerNode : LayoutResNode
                 AlbumNode,
                 ProgressBarNode,
                 TimeRow,
-                ControlsRow
+                ControlsRow,
+                VolumeSliderNode
             ]
         };
     }
