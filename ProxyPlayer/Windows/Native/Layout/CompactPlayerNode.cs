@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Enums;
+using KamiToolKit.UI.Nodes;
+using KamiToolKit.UI.Nodes.Layout;
 using ProxyPlayer.Models;
 
 namespace ProxyPlayer.Windows.Native.Layout;
@@ -22,7 +23,7 @@ public sealed class CompactPlayerNode : LayoutResNode
     public override Vector2 PreferredWindowSize => Constants.NativeCompactWindowSize;
 
     /// <inheritdoc />
-    protected override NodeBase BuildLayout()
+    protected override LayoutNode BuildLayout()
     {
         const float coverArtSpacing = 6f;
         var metadataOffset = CoverArtNode.Width + coverArtSpacing;
@@ -33,7 +34,8 @@ public sealed class CompactPlayerNode : LayoutResNode
         var metadataColumn = new VerticalListNode
         {
             Width = metadataWidth,
-            FitWidth = true,
+            LayoutFill = LayoutFill.Disabled,
+            StretchWidth = true,
             ItemSpacing = 2f,
             InitialNodes = [sessionRow, TitleNode, ArtistNode, AlbumNode]
         };
@@ -44,9 +46,8 @@ public sealed class CompactPlayerNode : LayoutResNode
 
         var headerRow = new HorizontalListNode
         {
-            Width = Size.X,
             Height = 85f,
-            FitHeight = false,
+            LayoutFill = LayoutFill.Disabled,
             ItemSpacing = coverArtSpacing,
             InitialNodes = [coverArtSlot, metadataColumn]
         };
@@ -54,7 +55,7 @@ public sealed class CompactPlayerNode : LayoutResNode
         return new VerticalListNode
         {
             Width = Size.X,
-            FitWidth = true,
+            StretchWidth = true,
             ItemSpacing = 6f,
             InitialNodes = [headerRow, ProgressBarNode, TimeRow, ControlsRow]
         };
