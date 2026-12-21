@@ -53,7 +53,6 @@ public sealed class MainNativeWindow : NativeAddon
     protected override unsafe void OnSetup(AtkUnitBase* addon, Span<AtkValue> atkValueSpan)
     {
         base.OnSetup(addon, atkValueSpan);
-        addon->DisableCloseOnLoadScreen = true;
 
         SetWindowSize(Constants.NativeCompactWindowSize);
         playerLayouts[DisplayLayout.Compact] = new CompactPlayerNode(mediaSource, ContentSize)
@@ -111,7 +110,6 @@ public sealed class MainNativeWindow : NativeAddon
     protected override unsafe void OnHide(AtkUnitBase* addon)
     {
         sessionListModal.Close();
-        InvalidateNodes();
         base.OnHide(addon);
     }
 

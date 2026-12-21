@@ -30,6 +30,7 @@ public abstract class LayoutResNode : ResNode
     protected readonly IMediaSource MediaSource;
     protected readonly ImGuiIconButtonNode NextButton;
 
+    protected readonly ImGuiIconButtonNode PlayButton;
     protected readonly TextNode PositionTimeNode;
     protected readonly ImGuiIconButtonNode PrevButton;
 
@@ -41,9 +42,8 @@ public abstract class LayoutResNode : ResNode
     protected readonly ImGuiIconButtonNode StopButton;
     protected readonly HorizontalFlexNode TimeRow;
     protected readonly TextNode TitleNode;
-    private readonly ImGuiIconButtonNode playPauseButton;
+    private readonly ImGuiIconButtonNode pauseButton;
     private LayoutNode rootLayout = null!;
-    private bool showingPause;
     private long displayedPositionSeconds = -1;
 
     protected LayoutResNode(IMediaSource mediaSource)
@@ -96,7 +96,14 @@ public abstract class LayoutResNode : ResNode
         };
         SourcesButton = CreateMediaButton(FontAwesomeIcon.List, "Sources", () => OnRequestSessionList?.Invoke());
 
-        playPauseButton = CreateMediaButton(FontAwesomeIcon.Play, "Play", () => _ = MediaSource.PlayPauseAsync());
+        PlayButton = CreateMediaButton(FontAwesomeIcon.Play, "Play", () => _ = MediaSource.PlayPauseAsync());
+        pauseButton = CreateMediaButton(FontAwesomeIcon.Pause, "Pause", () => _ = MediaSource.PlayPauseAsync());
+        pauseButton.IsVisible = false;
+
+        var playPauseSlot = new ResNode { Size = new Vector2(32f, 32f) };
+        PlayButton.AttachNode(playPauseSlot);
+        pauseButton.AttachNode(playPauseSlot);
+
         StopButton = CreateMediaButton(FontAwesomeIcon.Stop, "Stop", () => _ = MediaSource.StopAsync());
         ShuffleButton =
             CreateMediaButton(FontAwesomeIcon.Random, "Shuffle", () => _ = MediaSource.ToggleShuffleAsync());
@@ -125,7 +132,7 @@ public abstract class LayoutResNode : ResNode
                     LayoutFill = LayoutFill.Disabled,
                     ItemSpacing = 4f,
                     FitToContentWidth = true,
-                    InitialNodes = [ShuffleButton, PrevButton, playPauseButton, StopButton, NextButton, RepeatButton]
+                    InitialNodes = [ShuffleButton, PrevButton, playPauseSlot, StopButton, NextButton, RepeatButton]
                 }
             ]
         };
@@ -151,7 +158,10 @@ public abstract class LayoutResNode : ResNode
             var isPlaying = value.PlaybackStatus == "Playing";
             var hasAlbum = !value.Album.IsNullOrEmpty();
             var hasDuration = double.IsFinite(value.DurationSeconds) && value.DurationSeconds > 0;
-            var layoutChanged = AlbumNode.IsVisible != hasAlbum || TimeRow.IsVisible != hasDuration;
+            var playbackButtonChanged = pauseButton.IsVisible != isPlaying;
+            var layoutChanged = AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
+                                || ShuffleButton.IsVisible != value.SupportsShuffling
+                                || RepeatButton.IsVisible != value.SupportsRepeat;
 
             SessionNameNode.String = TrackMetadata.GetFriendlyAppName(value);
             TitleNode.String = value.Title.IsNullOrEmpty() ? "Unknown Title" : value.Title;
@@ -159,6 +169,13 @@ public abstract class LayoutResNode : ResNode
             AlbumNode.IsVisible = hasAlbum;
             if (hasAlbum) AlbumNode.String = value.Album;
             DurationTimeNode.String = FormatTime(value.DurationSeconds);
+
+            if (playbackButtonChanged)
+            {
+                PlayButton.IsVisible = !isPlaying;
+                pauseButton.IsVisible = isPlaying;
+            }
+
             TimeRow.IsVisible = hasDuration;
             ProgressBarNode.IsVisible = hasDuration;
 
@@ -173,15 +190,8 @@ public abstract class LayoutResNode : ResNode
                 _ => "Repeat: Off"
             };
 
-            if (layoutChanged) rootLayout.UpdateLayout();
             UpdateProgress(value);
-
-            if (showingPause != isPlaying)
-            {
-                SetMediaIcon(playPauseButton, isPlaying ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play);
-                playPauseButton.TextTooltip = isPlaying ? "Pause" : "Play";
-                showingPause = isPlaying;
-            }
+            if (layoutChanged) rootLayout.UpdateLayout();
         }
     }
 
