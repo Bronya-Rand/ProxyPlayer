@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Primitives;
+using KamiToolKit.UI.Nodes.Components;
 using ProxyPlayer.Models;
 using ProxyPlayer.Shared;
 

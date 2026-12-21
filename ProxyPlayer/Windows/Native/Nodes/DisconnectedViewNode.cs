@@ -1,8 +1,9 @@
 ﻿using System.Numerics;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.Classes;
-using KamiToolKit.Enums;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Enums;
+using KamiToolKit.UI;
+using KamiToolKit.UI.Nodes;
+using KamiToolKit.UI.Nodes.Layout;
 
 namespace ProxyPlayer.Windows.Native.Nodes;
 
@@ -26,7 +27,7 @@ public sealed class DisconnectedViewNode : ResNode
 
         layout = new VerticalListNode
         {
-            FitWidth = true,
+            StretchWidth = true,
             Alignment = VerticalListAlignment.Left,
             ItemSpacing = 8f,
             Size = contentSize,
@@ -45,6 +46,6 @@ public sealed class DisconnectedViewNode : ResNode
         if (layout is null) return;
         layout.Size = Size;
         layout.Nodes[0].Height = Height / 3;
-        layout.RecalculateLayout();
+        layout.UpdateLayout();
     }
 }

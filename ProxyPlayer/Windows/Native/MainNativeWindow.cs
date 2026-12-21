@@ -6,8 +6,8 @@ using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Primitives;
+using KamiToolKit.UI.Nodes;
 using ProxyPlayer.Models;
 using ProxyPlayer.Shared;
 using ProxyPlayer.Windows.Native.Layout;
@@ -110,7 +110,6 @@ public sealed class MainNativeWindow : NativeAddon
     protected override unsafe void OnHide(AtkUnitBase* addon)
     {
         sessionListModal.Close();
-        InvalidateNodes();
         base.OnHide(addon);
     }
 

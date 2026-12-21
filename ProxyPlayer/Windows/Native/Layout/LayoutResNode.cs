@@ -7,9 +7,10 @@ using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Enums;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Enums;
+using KamiToolKit.UI.Nodes;
+using KamiToolKit.UI.Nodes.Components;
+using KamiToolKit.UI.Nodes.Layout;
 using ProxyPlayer.Models;
 using ProxyPlayer.Shared;
 using ProxyPlayer.Utility;
@@ -42,7 +43,7 @@ public abstract class LayoutResNode : ResNode
     protected readonly HorizontalFlexNode TimeRow;
     protected readonly TextNode TitleNode;
     private readonly ImGuiIconButtonNode pauseButton;
-    protected LayoutListNode RootLayout = null!;
+    private LayoutNode rootLayout = null!;
     private long displayedPositionSeconds = -1;
 
     protected LayoutResNode(IMediaSource mediaSource)
@@ -91,13 +92,18 @@ public abstract class LayoutResNode : ResNode
             Height = 22f,
             String = "BGM",
             IsChecked = !isSndBgm,
-            OnClick = value => Plugin.GameConfig.Set(SystemConfigOption.IsSndBgm, !value)
+            OnChecked = value => Plugin.GameConfig.Set(SystemConfigOption.IsSndBgm, !value)
         };
         SourcesButton = CreateMediaButton(FontAwesomeIcon.List, "Sources", () => OnRequestSessionList?.Invoke());
 
         PlayButton = CreateMediaButton(FontAwesomeIcon.Play, "Play", () => _ = MediaSource.PlayPauseAsync());
         pauseButton = CreateMediaButton(FontAwesomeIcon.Pause, "Pause", () => _ = MediaSource.PlayPauseAsync());
         pauseButton.IsVisible = false;
+
+        var playPauseSlot = new ResNode { Size = new Vector2(32f, 32f) };
+        PlayButton.AttachNode(playPauseSlot);
+        pauseButton.AttachNode(playPauseSlot);
+
         StopButton = CreateMediaButton(FontAwesomeIcon.Stop, "Stop", () => _ = MediaSource.StopAsync());
         ShuffleButton =
             CreateMediaButton(FontAwesomeIcon.Random, "Shuffle", () => _ = MediaSource.ToggleShuffleAsync());
@@ -105,26 +111,28 @@ public abstract class LayoutResNode : ResNode
         PrevButton = CreateMediaButton(FontAwesomeIcon.Backward, "Previous", () => _ = MediaSource.PreviousAsync());
         NextButton = CreateMediaButton(FontAwesomeIcon.Forward, "Next", () => _ = MediaSource.NextAsync());
 
+        // The vertical list sets the row widths. The button list measures its own width.
         TimeRow = new HorizontalFlexNode
         {
-            Width = 400f,
             Height = 16f,
+            LayoutFill = LayoutFill.Disabled,
             AlignmentFlags = FlexFlags.FitWidth | FlexFlags.CenterVertically,
             InitialNodes = [PositionTimeNode, DurationTimeNode]
         };
         ControlsRow = new HorizontalFlexNode
         {
             Height = 34f,
+            LayoutFill = LayoutFill.Disabled,
             AlignmentFlags = FlexFlags.CenterHorizontally | FlexFlags.CenterVertically,
             InitialNodes =
             [
                 new HorizontalListNode
                 {
                     Height = 32f,
+                    LayoutFill = LayoutFill.Disabled,
                     ItemSpacing = 4f,
                     FitToContentWidth = true,
-                    InitialNodes =
-                        [ShuffleButton, PrevButton, PlayButton, pauseButton, StopButton, NextButton, RepeatButton]
+                    InitialNodes = [ShuffleButton, PrevButton, playPauseSlot, StopButton, NextButton, RepeatButton]
                 }
             ]
         };
@@ -148,18 +156,25 @@ public abstract class LayoutResNode : ResNode
         set
         {
             var isPlaying = value.PlaybackStatus == "Playing";
+            var hasAlbum = !value.Album.IsNullOrEmpty();
+            var hasDuration = double.IsFinite(value.DurationSeconds) && value.DurationSeconds > 0;
             var playbackButtonChanged = pauseButton.IsVisible != isPlaying;
-            var layoutChanged = playbackButtonChanged
-                                || AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
-                                || ShuffleButton.IsVisible != value.SupportsShuffling
-                                || RepeatButton.IsVisible != value.SupportsRepeat;
+            var wasTitleVisible = TitleNode.IsVisible;
+            var wasArtistVisible = ArtistNode.IsVisible;
+            var wasAlbumVisible = AlbumNode.IsVisible;
 
             SessionNameNode.String = TrackMetadata.GetFriendlyAppName(value);
             TitleNode.String = value.Title.IsNullOrEmpty() ? "Unknown Title" : value.Title;
             ArtistNode.String = value.Artist.IsNullOrEmpty() ? "Unknown Artist" : value.Artist;
-            AlbumNode.IsVisible = !value.Album.IsNullOrEmpty();
-            if (AlbumNode.IsVisible) AlbumNode.String = value.Album;
+            AlbumNode.IsVisible = hasAlbum;
+            if (hasAlbum) AlbumNode.String = value.Album;
             DurationTimeNode.String = FormatTime(value.DurationSeconds);
+
+            var layoutChanged = wasTitleVisible != TitleNode.IsVisible
+                                || wasArtistVisible != ArtistNode.IsVisible
+                                || wasAlbumVisible != AlbumNode.IsVisible
+                                || ShuffleButton.IsVisible != value.SupportsShuffling
+                                || RepeatButton.IsVisible != value.SupportsRepeat;
 
             if (playbackButtonChanged)
             {
@@ -167,11 +182,8 @@ public abstract class LayoutResNode : ResNode
                 pauseButton.IsVisible = isPlaying;
             }
 
-            if (value.DurationSeconds <= 0f)
-            {
-                TimeRow.IsVisible = false;
-                ProgressBarNode.IsVisible = false;
-            }
+            TimeRow.IsVisible = hasDuration;
+            ProgressBarNode.IsVisible = hasDuration;
 
             ShuffleButton.IsEnabled = value.SupportsShuffling;
             RepeatButton.IsEnabled = value.SupportsRepeat;
@@ -185,8 +197,16 @@ public abstract class LayoutResNode : ResNode
             };
 
             UpdateProgress(value);
-            if (layoutChanged) RootLayout.RecalculateLayout();
+            if (layoutChanged) OnLayoutChanged();
         }
+    }
+
+    /// <summary>
+    ///     Called when child visibility changes require re-running layout.
+    /// </summary>
+    protected virtual void OnLayoutChanged()
+    {
+        rootLayout.UpdateLayout();
     }
 
     /// <summary>
@@ -206,7 +226,7 @@ public abstract class LayoutResNode : ResNode
             else
                 CoverArtNode.IsVisible = false;
 
-            if (wasVisible != CoverArtNode.IsVisible) RootLayout.RecalculateLayout();
+            if (wasVisible != CoverArtNode.IsVisible) rootLayout.UpdateLayout();
         }
     }
 
@@ -215,15 +235,15 @@ public abstract class LayoutResNode : ResNode
     /// </summary>
     protected void InitializeLayout()
     {
-        RootLayout = (LayoutListNode)BuildLayout();
-        RootLayout.AttachNode(this);
+        rootLayout = BuildLayout();
+        rootLayout.AttachNode(this);
     }
 
     /// <summary>
     ///     Builds the UI for the ResNode from a derived class.
     /// </summary>
     /// <returns></returns>
-    protected abstract NodeBase BuildLayout();
+    protected abstract LayoutNode BuildLayout();
 
     protected ResNode BuildSessionRow(float width, bool centerSessionName)
     {
@@ -294,11 +314,12 @@ public abstract class LayoutResNode : ResNode
         return button;
     }
 
-    private void SetMediaIcon(ImGuiIconButtonNode button, FontAwesomeIcon icon)
+    private static void SetMediaIcon(ImGuiIconButtonNode button, FontAwesomeIcon icon)
     {
         var iconTex = RenderMediaIcon(icon);
-        button.ImageNode.TextureSize = iconTex.Size;
         button.LoadTexture(iconTex);
+        button.ImageNode.TextureSize = iconTex.Size;
+        button.ImageNode.MarkDirty();
     }
 
     private static string FormatTime(double seconds)

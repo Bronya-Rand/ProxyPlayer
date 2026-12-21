@@ -1,8 +1,7 @@
 ﻿using System.Numerics;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Enums;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Enums;
+using KamiToolKit.UI.Nodes.Layout;
 using ProxyPlayer.Models;
 
 namespace ProxyPlayer.Windows.Native.Layout;
@@ -28,29 +27,23 @@ public sealed class PortraitPlayerNode : LayoutResNode
     public override Vector2 PreferredWindowSize => Constants.NativePortraitWindowSize;
 
     /// <inheritdoc />
-    protected override NodeBase BuildLayout()
+    protected override LayoutNode BuildLayout()
     {
         var topRow = BuildSessionRow(Width, true);
 
         // Cover Art
         var coverRow = new HorizontalFlexNode
         {
-            Width = Size.X,
             Height = 180f,
+            LayoutFill = LayoutFill.Disabled,
             AlignmentFlags = FlexFlags.CenterHorizontally | FlexFlags.CenterVertically,
             InitialNodes = [CoverArtNode]
         };
 
-        TimeRow.Width = Size.X;
-        ControlsRow.Width = Size.X;
-        TitleNode.Width = Size.X;
-        ArtistNode.Width = Size.X;
-        AlbumNode.Width = Size.X;
-        ProgressBarNode.Width = Size.X;
-
         return new VerticalListNode
         {
             Width = Size.X,
+            StretchWidth = true,
             ItemSpacing = 5f,
             InitialNodes =
             [

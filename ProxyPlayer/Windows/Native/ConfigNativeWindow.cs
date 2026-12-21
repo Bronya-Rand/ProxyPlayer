@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using KamiToolKit.BaseTypes;
-using KamiToolKit.Enums;
-using KamiToolKit.Nodes;
+using KamiToolKit.Core.Enums;
+using KamiToolKit.Core.Primitives;
+using KamiToolKit.UI.Nodes;
+using KamiToolKit.UI.Nodes.Components;
+using KamiToolKit.UI.Nodes.Layout;
 using ProxyPlayer.Models;
 
 namespace ProxyPlayer.Windows.Native;
@@ -30,7 +32,7 @@ public sealed class ConfigNativeWindow : NativeAddon
         {
             Position = ContentStartPosition,
             Size = ContentSize,
-            FitWidth = true,
+            StretchWidth = true,
             Height = 22f,
             ItemSpacing = 5f,
             InitialNodes =
@@ -63,30 +65,30 @@ public sealed class ConfigNativeWindow : NativeAddon
                     Height = 22f,
                     AlignmentFlags = FlexFlags.FitWidth | FlexFlags.FitHeight | FlexFlags.CenterHorizontally,
                     InitialNodes =
-                        [
-                            new TextNode
+                    [
+                        new TextNode
+                        {
+                            String = "Opacity"
+                        },
+                        new FloatSliderNode
+                        {
+                            NavIndex = 3,
+                            NavDown = 5,
+                            NavUp = 1,
+                            Width = ContentSize.X,
+                            Height = 22f,
+                            TextTooltip = "Controls the opacity of the window.",
+                            Min = 20f,
+                            Max = 100f,
+                            Step = 0.1f,
+                            Value = configuration.NativeWindowOpacity,
+                            OnValueUpdate = value =>
                             {
-                                String = "Opacity"
-                            },
-                            new FloatSliderNode
-                            {
-                                NavIndex = 3,
-                                NavDown = 5,
-                                NavUp = 1,
-                                Width = ContentSize.X,
-                                Height = 22f,
-                                TextTooltip = "Controls the opacity of the window.",
-                                Min = 20f,
-                                Max = 100f,
-                                Step = 0.1f,
-                                Value = configuration.NativeWindowOpacity,
-                                OnValueChanged = value =>
-                                {
-                                    configuration.NativeWindowOpacity = value;
-                                    configuration.Save(); 
-                                }
-                            },
-                        ]
+                                configuration.NativeWindowOpacity = value;
+                                configuration.Save();
+                            }
+                        }
+                    ]
                 },
                 new CheckboxNode // KTK Toggle
                 {
@@ -97,7 +99,7 @@ public sealed class ConfigNativeWindow : NativeAddon
                     Height = 22f,
                     TextTooltip = "Toggle the use of Native UI over ImGui in ProxyPlayer.",
                     IsChecked = configuration.UseNative,
-                    OnClick = value =>
+                    OnChecked = value =>
                     {
                         configuration.UseNative = value;
                         configuration.Save();
