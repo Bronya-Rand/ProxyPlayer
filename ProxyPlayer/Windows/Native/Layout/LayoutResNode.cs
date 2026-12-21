@@ -192,16 +192,17 @@ public abstract class LayoutResNode : ResNode
     {
         set
         {
-            if (value is null)
+            var wasVisible = CoverArtNode.IsVisible;
+            if (value != null)
             {
-                CoverArtNode.IsVisible = false;
-                return;
+                CoverArtNode.TextureSize = value.Size;
+                CoverArtNode.LoadTexture(value);
+                CoverArtNode.IsVisible = true;
             }
+            else
+                CoverArtNode.IsVisible = false;
 
-            CoverArtNode.LoadTexture(value);
-            CoverArtNode.TextureSize = value.Size;
-            CoverArtNode.IsVisible = true;
-            CoverArtNode.MarkDirty();
+            if (wasVisible != CoverArtNode.IsVisible) rootLayout.UpdateLayout();
         }
     }
 
