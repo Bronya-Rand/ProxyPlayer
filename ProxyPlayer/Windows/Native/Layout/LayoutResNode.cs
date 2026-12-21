@@ -159,9 +159,9 @@ public abstract class LayoutResNode : ResNode
             var hasAlbum = !value.Album.IsNullOrEmpty();
             var hasDuration = double.IsFinite(value.DurationSeconds) && value.DurationSeconds > 0;
             var playbackButtonChanged = pauseButton.IsVisible != isPlaying;
-            var layoutChanged = AlbumNode.IsVisible != !value.Album.IsNullOrEmpty()
-                                || ShuffleButton.IsVisible != value.SupportsShuffling
-                                || RepeatButton.IsVisible != value.SupportsRepeat;
+            var wasTitleVisible = TitleNode.IsVisible;
+            var wasArtistVisible = ArtistNode.IsVisible;
+            var wasAlbumVisible = AlbumNode.IsVisible;
 
             SessionNameNode.String = TrackMetadata.GetFriendlyAppName(value);
             TitleNode.String = value.Title.IsNullOrEmpty() ? "Unknown Title" : value.Title;
@@ -169,6 +169,12 @@ public abstract class LayoutResNode : ResNode
             AlbumNode.IsVisible = hasAlbum;
             if (hasAlbum) AlbumNode.String = value.Album;
             DurationTimeNode.String = FormatTime(value.DurationSeconds);
+
+            var layoutChanged = wasTitleVisible != TitleNode.IsVisible
+                                || wasArtistVisible != ArtistNode.IsVisible
+                                || wasAlbumVisible != AlbumNode.IsVisible
+                                || ShuffleButton.IsVisible != value.SupportsShuffling
+                                || RepeatButton.IsVisible != value.SupportsRepeat;
 
             if (playbackButtonChanged)
             {
@@ -191,8 +197,16 @@ public abstract class LayoutResNode : ResNode
             };
 
             UpdateProgress(value);
-            if (layoutChanged) rootLayout.UpdateLayout();
+            if (layoutChanged) OnLayoutChanged();
         }
+    }
+
+    /// <summary>
+    ///     Called when child visibility changes require re-running layout.
+    /// </summary>
+    protected virtual void OnLayoutChanged()
+    {
+        rootLayout.UpdateLayout();
     }
 
     /// <summary>

@@ -11,6 +11,8 @@ namespace ProxyPlayer.Windows.Native.Layout;
 /// </summary>
 public sealed class CompactPlayerNode : LayoutResNode
 {
+    private VerticalListNode metadataColumn = null!;
+
     public CompactPlayerNode(IMediaSource mediaSource, Vector2 contentSize) : base(mediaSource)
     {
         Size = contentSize;
@@ -23,6 +25,13 @@ public sealed class CompactPlayerNode : LayoutResNode
     public override Vector2 PreferredWindowSize => Constants.NativeCompactWindowSize;
 
     /// <inheritdoc />
+    protected override void OnLayoutChanged()
+    {
+        metadataColumn.UpdateLayout();
+        base.OnLayoutChanged();
+    }
+
+    /// <inheritdoc />
     protected override LayoutNode BuildLayout()
     {
         const float coverArtSpacing = 6f;
@@ -31,7 +40,7 @@ public sealed class CompactPlayerNode : LayoutResNode
         var sessionRow = BuildSessionRow(metadataWidth, false);
 
         // Metadata: Session, Title -> Album
-        var metadataColumn = new VerticalListNode
+        metadataColumn = new VerticalListNode
         {
             Width = metadataWidth,
             LayoutFill = LayoutFill.Disabled,
